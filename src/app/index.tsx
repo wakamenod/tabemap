@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
 
 import { CurrentLocationButton } from '@/components/current-location-button';
 import { NoticeBanner } from '@/components/notice-banner';
-import { useCurrentLocation } from '@/hooks/use-current-location';
+import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
 import { regionFromCoordinates } from '@/lib/geo';
 
 /** 地図に収める半径（km） */
@@ -16,7 +16,12 @@ const FALLBACK_REGION = regionFromCoordinates(
   RADIUS_KM,
 );
 
-const NOTICE: Record<string, string> = {
+/**
+ * 状態ごとに出す注意書き。granted / loading のときは何も出さないので、
+ * Partial<Record<...>> で「一部のキーだけ持つ」ことを型で表している。
+ * キーを LocationState['status'] に縛っているため、typo すると型エラーになる。
+ */
+const NOTICE: Partial<Record<LocationState['status'], string>> = {
   denied: '位置情報が許可されていないため、現在地を表示できません。設定アプリから許可できます。',
   error: '現在地を取得できませんでした。',
 };
@@ -36,6 +41,8 @@ export default function MapScreen() {
   const [isMapReady, setIsMapReady] = useState(false);
 
   const coords = location.status === 'granted' ? location.coords : null;
+  // 該当しない状態なら undefined になる。
+  const notice = NOTICE[location.status];
 
   // 現在地が取れたら（かつユーザーがまだ地図を触っていなければ）そこへ移動する。
   useEffect(() => {
@@ -43,11 +50,11 @@ export default function MapScreen() {
     mapRef.current?.animateToRegion(regionFromCoordinates(coords, RADIUS_KM), 600);
   }, [isMapReady, coords]);
 
-  const handleRecenter = useCallback(() => {
+  function handleRecenter() {
     if (!coords) return;
     userMovedMapRef.current = false;
     mapRef.current?.animateToRegion(regionFromCoordinates(coords, RADIUS_KM), 400);
-  }, [coords]);
+  }
 
   return (
     <View style={styles.container}>
@@ -63,9 +70,9 @@ export default function MapScreen() {
         }}
       />
 
-      {location.status in NOTICE && (
+      {notice && (
         <View style={styles.noticeSlot} pointerEvents="none">
-          <NoticeBanner message={NOTICE[location.status]} />
+          <NoticeBanner message={notice} />
         </View>
       )}
 
