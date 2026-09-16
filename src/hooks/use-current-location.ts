@@ -1,10 +1,7 @@
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 
-export type Coordinates = {
-  latitude: number;
-  longitude: number;
-};
+import type { Coordinates } from '@/lib/geo';
 
 /**
  * 現在地取得の状態。
