@@ -4,6 +4,8 @@ import MapView from 'react-native-maps';
 
 import { CurrentLocationButton } from '@/components/current-location-button';
 import { NoticeBanner } from '@/components/notice-banner';
+import { RestaurantMarker } from '@/components/restaurant-marker';
+import { MOCK_RESTAURANTS } from '@/features/restaurants/mock-data';
 import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
 import { regionFromCoordinates } from '@/lib/geo';
 
@@ -68,7 +70,17 @@ export default function MapScreen() {
         onPanDrag={() => {
           userMovedMapRef.current = true;
         }}
-      />
+      >
+        {/*
+          配列を map() で JSX の配列に変換して子要素として渡す。
+          key には「その要素を一意に識別できる変わらない値」を渡す。
+          配列の添字（index）を使うと、並び替えや削除のときに
+          React が別の要素と取り違えるので id を使う。
+        */}
+        {MOCK_RESTAURANTS.map((restaurant) => (
+          <RestaurantMarker key={restaurant.id} restaurant={restaurant} />
+        ))}
+      </MapView>
 
       {notice && (
         <View style={styles.noticeSlot} pointerEvents="none">
