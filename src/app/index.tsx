@@ -4,6 +4,7 @@ import MapView from 'react-native-maps';
 
 import { CurrentLocationButton } from '@/components/current-location-button';
 import { NoticeBanner } from '@/components/notice-banner';
+import { RestaurantList } from '@/components/restaurant-list';
 import { RestaurantMarker } from '@/components/restaurant-marker';
 import { MOCK_RESTAURANTS } from '@/features/restaurants/mock-data';
 import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
@@ -60,36 +61,44 @@ export default function MapScreen() {
 
   return (
     <View style={styles.container}>
-      <MapView
-        ref={mapRef}
-        style={styles.map}
-        initialRegion={FALLBACK_REGION}
-        showsUserLocation
-        showsMyLocationButton={false}
-        onMapReady={() => setIsMapReady(true)}
-        onPanDrag={() => {
-          userMovedMapRef.current = true;
-        }}
-      >
-        {/*
-          配列を map() で JSX の配列に変換して子要素として渡す。
-          key には「その要素を一意に識別できる変わらない値」を渡す。
-          配列の添字（index）を使うと、並び替えや削除のときに
-          React が別の要素と取り違えるので id を使う。
-        */}
-        {MOCK_RESTAURANTS.map((restaurant) => (
-          <RestaurantMarker key={restaurant.id} restaurant={restaurant} />
-        ))}
-      </MapView>
+      {/* 地図と、その上に重ねる要素をひとまとめにする。
+          overlay の position: 'absolute' はこの View を基準にする。 */}
+      <View style={styles.mapSection}>
+        <MapView
+          ref={mapRef}
+          style={styles.map}
+          initialRegion={FALLBACK_REGION}
+          showsUserLocation
+          showsMyLocationButton={false}
+          onMapReady={() => setIsMapReady(true)}
+          onPanDrag={() => {
+            userMovedMapRef.current = true;
+          }}
+        >
+          {/*
+            配列を map() で JSX の配列に変換して子要素として渡す。
+            key には「その要素を一意に識別できる変わらない値」を渡す。
+            配列の添字（index）を使うと、並び替えや削除のときに
+            React が別の要素と取り違えるので id を使う。
+          */}
+          {MOCK_RESTAURANTS.map((restaurant) => (
+            <RestaurantMarker key={restaurant.id} restaurant={restaurant} />
+          ))}
+        </MapView>
 
-      {notice && (
-        <View style={styles.noticeSlot} pointerEvents="none">
-          <NoticeBanner message={notice} />
+        {notice && (
+          <View style={styles.noticeSlot} pointerEvents="none">
+            <NoticeBanner message={notice} />
+          </View>
+        )}
+
+        <View style={styles.buttonSlot}>
+          <CurrentLocationButton onPress={handleRecenter} disabled={!coords} />
         </View>
-      )}
+      </View>
 
-      <View style={styles.buttonSlot}>
-        <CurrentLocationButton onPress={handleRecenter} disabled={!coords} />
+      <View style={styles.listSection}>
+        <RestaurantList restaurants={MOCK_RESTAURANTS} />
       </View>
     </View>
   );
@@ -98,6 +107,14 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  // flex は「余った領域を兄弟どうしで何対何に分けるか」の比率。
+  // 5 : 4 なので画面のおよそ 56% が地図、44% が一覧になる。
+  mapSection: {
+    flex: 5,
+  },
+  listSection: {
+    flex: 4,
   },
   map: {
     // MapView は明示的なサイズがないと高さ 0 で描画されないため flex: 1 を必ず与える
@@ -113,6 +130,6 @@ const styles = StyleSheet.create({
   buttonSlot: {
     position: 'absolute',
     right: 16,
-    bottom: 32,
+    bottom: 16,
   },
 });
