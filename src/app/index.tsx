@@ -7,11 +7,15 @@ import { NoticeBanner } from '@/components/notice-banner';
 import { RestaurantList } from '@/components/restaurant-list';
 import { RestaurantMarker } from '@/components/restaurant-marker';
 import { MOCK_RESTAURANTS } from '@/features/restaurants/mock-data';
+import type { Restaurant } from '@/features/restaurants/types';
 import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
 import { regionFromCoordinates } from '@/lib/geo';
 
 /** 地図に収める半径（km） */
 const RADIUS_KM = 5;
+
+/** 1軒を選んだときに寄る半径（km） */
+const FOCUS_RADIUS_KM = 0.4;
 
 /** 現在地が使えないときの表示位置（東京駅） */
 const FALLBACK_REGION = regionFromCoordinates(
@@ -43,6 +47,11 @@ export default function MapScreen() {
   // 命令が捨てられてしまうため、onMapReady を待ってから動かす。
   const [isMapReady, setIsMapReady] = useState(false);
 
+  // 選択中のお店。ピンと一覧の両方がこの値を必要とするので、
+  // どちらか一方ではなく共通の親であるこの画面が持つ（lifting state up）。
+  // 実体そのものではなく id を持つのがポイント。
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const coords = location.status === 'granted' ? location.coords : null;
   // 該当しない状態なら undefined になる。
   const notice = NOTICE[location.status];
@@ -55,8 +64,17 @@ export default function MapScreen() {
 
   function handleRecenter() {
     if (!coords) return;
+    setSelectedId(null);
     userMovedMapRef.current = false;
     mapRef.current?.animateToRegion(regionFromCoordinates(coords, RADIUS_KM), 400);
+  }
+
+  // ピンからでも一覧からでも呼ばれる共通の処理。
+  function handleSelectRestaurant(restaurant: Restaurant) {
+    setSelectedId(restaurant.id);
+    // 明示的に選んだ以上、現在地への自動追従はもう邪魔なので止める
+    userMovedMapRef.current = true;
+    mapRef.current?.animateToRegion(regionFromCoordinates(restaurant.coords, FOCUS_RADIUS_KM), 400);
   }
 
   return (
@@ -82,7 +100,12 @@ export default function MapScreen() {
             React が別の要素と取り違えるので id を使う。
           */}
           {MOCK_RESTAURANTS.map((restaurant) => (
-            <RestaurantMarker key={restaurant.id} restaurant={restaurant} />
+            <RestaurantMarker
+              key={restaurant.id}
+              restaurant={restaurant}
+              isSelected={restaurant.id === selectedId}
+              onPress={handleSelectRestaurant}
+            />
           ))}
         </MapView>
 
@@ -98,7 +121,11 @@ export default function MapScreen() {
       </View>
 
       <View style={styles.listSection}>
-        <RestaurantList restaurants={MOCK_RESTAURANTS} />
+        <RestaurantList
+          restaurants={MOCK_RESTAURANTS}
+          selectedId={selectedId}
+          onSelect={handleSelectRestaurant}
+        />
       </View>
     </View>
   );

@@ -1,15 +1,26 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { StarRating } from '@/components/star-rating';
 import type { Restaurant } from '@/features/restaurants/types';
 
 type Props = {
   restaurant: Restaurant;
+  isSelected: boolean;
+  onPress: (restaurant: Restaurant) => void;
 };
 
-export function RestaurantListItem({ restaurant }: Props) {
+export function RestaurantListItem({ restaurant, isSelected, onPress }: Props) {
   return (
-    <View style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      onPress={() => onPress(restaurant)}
+      style={({ pressed }) => [
+        styles.row,
+        isSelected && styles.selected,
+        pressed && styles.pressed,
+      ]}
+    >
       <View style={styles.header}>
         {/* numberOfLines を付けないと長い店名でレイアウトが崩れる */}
         <Text style={styles.name} numberOfLines={1}>
@@ -31,7 +42,7 @@ export function RestaurantListItem({ restaurant }: Props) {
           {restaurant.comment}
         </Text>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -40,6 +51,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 4,
+    backgroundColor: '#ffffff',
+    // 選択中の左端の線の分をあらかじめ空けておく。ここを空けておかないと
+    // 選択のたびに文字が右へずれて、画面がガタつく。
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+  },
+  selected: {
+    backgroundColor: '#eff6ff',
+    borderLeftColor: '#2563eb',
+  },
+  pressed: {
+    backgroundColor: '#f3f4f6',
   },
   header: {
     flexDirection: 'row',
