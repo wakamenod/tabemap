@@ -1,13 +1,75 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
+import { SignOutButton } from '@/components/sign-out-button';
+import { AuthProvider, useAuth } from '@/features/auth/auth-context';
+
+/** 復元がこれより長引いたら、スプラッシュから読み込み中の表示に切り替える（ミリ秒） */
+const MAX_SPLASH_MS = 3000;
+
+// 何もしないと、最初の描画と同時にスプラッシュが消える。セッションの復元が終わるまで
+// 残しておくため、コンポーネントの外（読み込まれた時点）で止める。
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
-    <>
-      <Stack>
-        <Stack.Screen name="index" options={{ title: '食べマップ' }} />
-      </Stack>
+    <AuthProvider>
+      {/* useAuth は Provider の内側でしか使えないので、画面の出し分けは別のコンポーネントにする */}
+      <RootNavigator />
       <StatusBar style="auto" />
-    </>
+    </AuthProvider>
   );
 }
+
+function RootNavigator() {
+  const { status } = useAuth();
+  const isRestoring = status === 'restoring';
+
+  useEffect(() => {
+    if (!isRestoring) {
+      SplashScreen.hide();
+      return;
+    }
+    // 期限切れのセッションがあって通信できないと、復元の再試行に 30 秒ほどかかることがある。
+    // 固まったように見えないよう、途中でスプラッシュを外して下の読み込み中の表示を見せる。
+    const timer = setTimeout(() => SplashScreen.hide(), MAX_SPLASH_MS);
+    return () => clearTimeout(timer);
+  }, [isRestoring]);
+
+  // どちらの画面を出すか決まるまでは、画面そのものを作らない
+  if (isRestoring) {
+    return (
+      <View style={styles.restoring}>
+        <ActivityIndicator accessibilityLabel="ログイン状態を確認しています" />
+      </View>
+    );
+  }
+
+  return (
+    <Stack>
+      {/* guard が false の画面には移動できない。表示中に false になると、使える画面に自動で切り替わる。
+          守れるのは画面の表示だけで、データはサーバー側の RLS で守る。 */}
+      <Stack.Protected guard={status === 'signedIn'}>
+        <Stack.Screen
+          name="index"
+          options={{ title: '食べマップ', headerRight: () => <SignOutButton /> }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'signedOut'}>
+        <Stack.Screen name="sign-in" options={{ title: 'ログイン', headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+const styles = StyleSheet.create({
+  restoring: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+  },
+});
