@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Supabase CLI が作る、接続先などのローカル情報
+supabase/.temp/
