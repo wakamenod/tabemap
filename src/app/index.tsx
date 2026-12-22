@@ -1,7 +1,9 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
 
+import { AddRestaurantButton } from '@/components/add-restaurant-button';
 import { CurrentLocationButton } from '@/components/current-location-button';
 import { NoticeBanner } from '@/components/notice-banner';
 import { RestaurantList } from '@/components/restaurant-list';
@@ -10,7 +12,7 @@ import { RestaurantMarker } from '@/components/restaurant-marker';
 import { hasCoords, type Restaurant } from '@/features/restaurants/types';
 import { useRestaurants } from '@/features/restaurants/use-restaurants';
 import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
-import { regionFromCoordinates } from '@/lib/geo';
+import { regionFromCoordinates, TOKYO_STATION } from '@/lib/geo';
 
 /** 地図に収める半径（km） */
 const RADIUS_KM = 5;
@@ -19,10 +21,7 @@ const RADIUS_KM = 5;
 const FOCUS_RADIUS_KM = 0.4;
 
 /** 現在地が使えないときの表示位置（東京駅） */
-const FALLBACK_REGION = regionFromCoordinates(
-  { latitude: 35.681236, longitude: 139.767125 },
-  RADIUS_KM,
-);
+const FALLBACK_REGION = regionFromCoordinates(TOKYO_STATION, RADIUS_KM);
 
 /**
  * 状態ごとに出す注意書き。granted / loading のときは何も出さないので、
@@ -35,6 +34,7 @@ const NOTICE: Partial<Record<LocationState['status'], string>> = {
 };
 
 export default function MapScreen() {
+  const router = useRouter();
   const location = useCurrentLocation();
   const { data: restaurants, isError, isFetching, refetch } = useRestaurants();
 
@@ -121,6 +121,8 @@ export default function MapScreen() {
 
         <View style={styles.buttonSlot}>
           <CurrentLocationButton onPress={handleRecenter} disabled={!coords} />
+          {/* push ではなく navigate。素早く 2 回押しても、登録画面は 1 つしか開かない */}
+          <AddRestaurantButton onPress={() => router.navigate('/restaurant/new')} />
         </View>
       </View>
 
@@ -174,5 +176,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 16,
     bottom: 16,
+    gap: 12,
   },
 });

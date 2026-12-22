@@ -60,6 +60,10 @@ function RootNavigator() {
           name="index"
           options={{ title: '食べマップ', headerRight: () => <SignOutButton /> }}
         />
+        <Stack.Screen
+          name="restaurant/new"
+          options={{ title: 'お店を登録', presentation: 'modal' }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="sign-in" options={{ title: 'ログイン', headerShown: false }} />

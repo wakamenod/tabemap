@@ -5,6 +5,9 @@ export type Coordinates = {
   longitude: number;
 };
 
+/** 現在地が分からないときに見せる場所 */
+export const TOKYO_STATION: Coordinates = { latitude: 35.681236, longitude: 139.767125 };
+
 /**
  * 地図に出せる座標か。範囲の外の値を MapView に渡すと、iOS では例外で落ちることがある。
  * 緯度は、メルカトル図法の地図に描ける範囲がおよそ ±85 度まで。

@@ -7,7 +7,7 @@ type Props = {
 
 const MAX_RATING = 5;
 
-/** 評価を★で表示するだけのコンポーネント（入力は Step 13 で別に作る） */
+/** 評価を★で表示するだけのコンポーネント（入力は StarRatingInput） */
 export function StarRating({ rating }: Props) {
   if (rating === null) return null;
 
