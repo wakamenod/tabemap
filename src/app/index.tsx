@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
@@ -35,6 +35,8 @@ const NOTICE: Partial<Record<LocationState['status'], string>> = {
 
 export default function MapScreen() {
   const router = useRouter();
+  // 登録画面から戻ってきたときに、登録したお店の id が入る
+  const { createdId } = useLocalSearchParams<{ createdId?: string }>();
   const location = useCurrentLocation();
   const { data: restaurants, isError, isFetching, refetch } = useRestaurants();
 
@@ -54,6 +56,17 @@ export default function MapScreen() {
   // 実体そのものではなく id を持つのがポイント。
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  // 登録画面から戻ってきたら、登録したお店を選んだ状態にして、増えたことが分かるようにする。
+  // createdId は戻ってきた後も残るので、反応済みの id を覚えて 1 回だけにする。
+  // effect で state を変えると、変える前の表示が一度描画されてしまう。レンダリング中に変えれば、
+  // React は描画する前にやり直す。
+  const created = restaurants?.find((restaurant) => restaurant.id === createdId);
+  const [handledCreatedId, setHandledCreatedId] = useState<string | null>(null);
+  if (created && created.id !== handledCreatedId) {
+    setHandledCreatedId(created.id);
+    setSelectedId(created.id);
+  }
+
   const coords = location.status === 'granted' ? location.coords : null;
   // 該当しない状態なら undefined になる。
   const notice = NOTICE[location.status];
@@ -63,6 +76,23 @@ export default function MapScreen() {
     if (!isMapReady || !coords || userMovedMapRef.current) return;
     mapRef.current?.animateToRegion(regionFromCoordinates(coords, RADIUS_KM), 600);
   }, [isMapReady, coords]);
+
+  /** お店に地図を寄せる */
+  function focusMap(restaurant: Restaurant) {
+    // 位置が分からないお店は一覧で選ばれるだけにして、地図は今の場所のままにする
+    if (!hasCoords(restaurant)) return;
+    // 明示的に選んだ以上、現在地への自動追従はもう邪魔なので止める
+    userMovedMapRef.current = true;
+    mapRef.current?.animateToRegion(regionFromCoordinates(restaurant.coords, FOCUS_RADIUS_KM), 400);
+  }
+
+  // 地図は React の外にあるものなので、レンダリング中ではなく effect で動かす
+  const focusedCreatedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isMapReady || !created || created.id === focusedCreatedIdRef.current) return;
+    focusedCreatedIdRef.current = created.id;
+    focusMap(created);
+  }, [isMapReady, created]);
 
   function handleRecenter() {
     if (!coords) return;
@@ -74,11 +104,7 @@ export default function MapScreen() {
   // ピンからでも一覧からでも呼ばれる共通の処理。
   function handleSelectRestaurant(restaurant: Restaurant) {
     setSelectedId(restaurant.id);
-    // 位置が分からないお店は一覧で選ばれるだけにして、地図は今の場所のままにする
-    if (!hasCoords(restaurant)) return;
-    // 明示的に選んだ以上、現在地への自動追従はもう邪魔なので止める
-    userMovedMapRef.current = true;
-    mapRef.current?.animateToRegion(regionFromCoordinates(restaurant.coords, FOCUS_RADIUS_KM), 400);
+    focusMap(restaurant);
   }
 
   return (

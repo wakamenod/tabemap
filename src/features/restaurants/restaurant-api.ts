@@ -1,3 +1,4 @@
+import type { RestaurantFormValues } from '@/features/restaurants/restaurant-form-schema';
 import type { Restaurant } from '@/features/restaurants/types';
 import type { Database } from '@/lib/database.types';
 import { isMappableCoordinates } from '@/lib/geo';
@@ -38,6 +39,41 @@ export async function fetchRestaurants(userId: string, signal: AbortSignal): Pro
   // supabase-js は失敗しても例外を投げない。react-query は例外で失敗を知るので、投げ直す。
   if (error) throw new RestaurantApiError(status, error);
   return data.map(toRestaurant);
+}
+
+export type NewRestaurant = {
+  /** 登録する側で決めた id（UUID）。同じお店の送り直しだと分かるようにするため */
+  id: string;
+  values: RestaurantFormValues;
+};
+
+/**
+ * お店を登録し、保存された行を返す。
+ *
+ * 通信が途中で切れると、サーバーでは保存できたのに失敗に見えることがある。もう一度送ると
+ * 同じお店が 2 件になるので、insert ではなく upsert を使い、同じ id の行があれば上書きする。
+ * 上書きできるのも、RLS により本人の行だけ。
+ */
+export async function createRestaurant({ id, values }: NewRestaurant): Promise<Restaurant> {
+  const { data, error, status } = await supabase
+    .from('restaurants')
+    // user_id は送らない。DB の既定値で、ログイン中のユーザーの id が入る。
+    .upsert({
+      id,
+      name: values.name,
+      // 未入力は、空文字ではなく NULL として保存する
+      address: values.address || null,
+      lat: values.coords?.latitude ?? null,
+      lng: values.coords?.longitude ?? null,
+      rating: values.rating,
+      comment: values.comment || null,
+    })
+    // select() を付けないと、保存した行は返ってこない
+    .select()
+    .single();
+
+  if (error) throw new RestaurantApiError(status, error);
+  return toRestaurant(data);
 }
 
 function toRestaurant(row: RestaurantRow): Restaurant {
