@@ -41,6 +41,12 @@
         {
           "locationWhenInUsePermission": "現在地周辺の登録済みのお店を地図に表示するために位置情報を使用します。"
         }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
       ]
     ],
     "experiments": {
