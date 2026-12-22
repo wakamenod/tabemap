@@ -33,9 +33,14 @@ export function RestaurantListItem({ restaurant, isSelected, onPress }: Props) {
         )}
       </View>
 
-      <Text style={styles.address} numberOfLines={1}>
-        {restaurant.address}
-      </Text>
+      {restaurant.address && (
+        <Text style={styles.address} numberOfLines={1}>
+          {restaurant.address}
+        </Text>
+      )}
+
+      {/* 選んでも地図が動かない理由が分かるようにする */}
+      {restaurant.coords === null && <Text style={styles.noCoords}>地図の位置は未登録</Text>}
 
       {restaurant.comment && (
         <Text style={styles.comment} numberOfLines={2}>
@@ -83,6 +88,10 @@ const styles = StyleSheet.create({
   },
   address: {
     fontSize: 13,
+    color: '#6b7280',
+  },
+  noCoords: {
+    fontSize: 12,
     color: '#6b7280',
   },
   comment: {

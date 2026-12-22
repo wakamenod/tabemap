@@ -19,10 +19,18 @@ export function RestaurantList({ restaurants, selectedId, onSelect }: Props) {
   // 地図のピンから選択されたときに、その行まで自動でスクロールする。
   // 「どこへスクロールするか」は一覧自身の責務なので、親から命令されるのではなく
   // selectedId の変化を見て自分で動く形にしている。
+  // restaurants は再取得でも変わる。そのたびに動くと、自分でスクロールした位置から
+  // 引き戻されてしまうので、どの選択までスクロール済みかを覚えておく。
+  const scrolledIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (selectedId === null) return;
+    if (selectedId === scrolledIdRef.current) return;
+    if (selectedId === null) {
+      scrolledIdRef.current = null;
+      return;
+    }
     const index = restaurants.findIndex((restaurant) => restaurant.id === selectedId);
     if (index < 0) return;
+    scrolledIdRef.current = selectedId;
     listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
   }, [selectedId, restaurants]);
 

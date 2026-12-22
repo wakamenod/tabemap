@@ -1,11 +1,11 @@
 import { Marker } from 'react-native-maps';
 
-import type { Restaurant } from '@/features/restaurants/types';
+import type { LocatedRestaurant } from '@/features/restaurants/types';
 
 type Props = {
-  restaurant: Restaurant;
+  restaurant: LocatedRestaurant;
   isSelected: boolean;
-  onPress: (restaurant: Restaurant) => void;
+  onPress: (restaurant: LocatedRestaurant) => void;
 };
 
 /** 未訪問（評価がまだ無い）お店は色を変えて区別する */

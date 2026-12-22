@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { SignOutButton } from '@/components/sign-out-button';
 import { AuthProvider, useAuth } from '@/features/auth/auth-context';
+import { UserQueryProvider } from '@/features/auth/user-query-provider';
 
 /** 復元がこれより長引いたら、スプラッシュから読み込み中の表示に切り替える（ミリ秒） */
 const MAX_SPLASH_MS = 3000;
@@ -18,7 +19,9 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       {/* useAuth は Provider の内側でしか使えないので、画面の出し分けは別のコンポーネントにする */}
-      <RootNavigator />
+      <UserQueryProvider>
+        <RootNavigator />
+      </UserQueryProvider>
       <StatusBar style="auto" />
     </AuthProvider>
   );

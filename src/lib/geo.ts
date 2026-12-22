@@ -5,6 +5,14 @@ export type Coordinates = {
   longitude: number;
 };
 
+/**
+ * 地図に出せる座標か。範囲の外の値を MapView に渡すと、iOS では例外で落ちることがある。
+ * 緯度は、メルカトル図法の地図に描ける範囲がおよそ ±85 度まで。
+ */
+export function isMappableCoordinates({ latitude, longitude }: Coordinates): boolean {
+  return Math.abs(latitude) <= 85 && Math.abs(longitude) <= 180;
+}
+
 /** 緯度1度あたりの距離はどこでもほぼ一定で約111km */
 const KM_PER_LATITUDE_DEGREE = 111;
 

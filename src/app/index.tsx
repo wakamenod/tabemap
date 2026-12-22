@@ -5,9 +5,10 @@ import MapView from 'react-native-maps';
 import { CurrentLocationButton } from '@/components/current-location-button';
 import { NoticeBanner } from '@/components/notice-banner';
 import { RestaurantList } from '@/components/restaurant-list';
+import { RestaurantListStatus } from '@/components/restaurant-list-status';
 import { RestaurantMarker } from '@/components/restaurant-marker';
-import { MOCK_RESTAURANTS } from '@/features/restaurants/mock-data';
-import type { Restaurant } from '@/features/restaurants/types';
+import { hasCoords, type Restaurant } from '@/features/restaurants/types';
+import { useRestaurants } from '@/features/restaurants/use-restaurants';
 import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
 import { regionFromCoordinates } from '@/lib/geo';
 
@@ -35,6 +36,7 @@ const NOTICE: Partial<Record<LocationState['status'], string>> = {
 
 export default function MapScreen() {
   const location = useCurrentLocation();
+  const { data: restaurants, isError, isFetching, refetch } = useRestaurants();
 
   // ref は「再レンダリングを起こさずに値を持ち続けたい」ときの入れ物。
   // MapView の実体を掴んで animateToRegion() を呼ぶために使う。
@@ -72,6 +74,8 @@ export default function MapScreen() {
   // ピンからでも一覧からでも呼ばれる共通の処理。
   function handleSelectRestaurant(restaurant: Restaurant) {
     setSelectedId(restaurant.id);
+    // 位置が分からないお店は一覧で選ばれるだけにして、地図は今の場所のままにする
+    if (!hasCoords(restaurant)) return;
     // 明示的に選んだ以上、現在地への自動追従はもう邪魔なので止める
     userMovedMapRef.current = true;
     mapRef.current?.animateToRegion(regionFromCoordinates(restaurant.coords, FOCUS_RADIUS_KM), 400);
@@ -99,7 +103,7 @@ export default function MapScreen() {
             配列の添字（index）を使うと、並び替えや削除のときに
             React が別の要素と取り違えるので id を使う。
           */}
-          {MOCK_RESTAURANTS.map((restaurant) => (
+          {restaurants?.filter(hasCoords).map((restaurant) => (
             <RestaurantMarker
               key={restaurant.id}
               restaurant={restaurant}
@@ -121,11 +125,22 @@ export default function MapScreen() {
       </View>
 
       <View style={styles.listSection}>
-        <RestaurantList
-          restaurants={MOCK_RESTAURANTS}
-          selectedId={selectedId}
-          onSelect={handleSelectRestaurant}
-        />
+        {/* 取得済みのデータがあれば、再取得に失敗しても一覧は出したままにする */}
+        {(isError || !restaurants) && (
+          <RestaurantListStatus
+            status={isError ? 'error' : 'loading'}
+            hasStaleData={restaurants !== undefined}
+            isRetrying={isFetching}
+            onRetry={() => refetch()}
+          />
+        )}
+        {restaurants && (
+          <RestaurantList
+            restaurants={restaurants}
+            selectedId={selectedId}
+            onSelect={handleSelectRestaurant}
+          />
+        )}
       </View>
     </View>
   );
@@ -142,6 +157,7 @@ const styles = StyleSheet.create({
   },
   listSection: {
     flex: 4,
+    backgroundColor: '#ffffff',
   },
   map: {
     // MapView は明示的なサイズがないと高さ 0 で描画されないため flex: 1 を必ず与える
