@@ -55,6 +55,17 @@ Join our community of developers creating universal apps.
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
 
+## TestFlight に配る版を作る
+
+`ios/` は Git の対象外で、配るたびに作り直します。
+
+1. `.env.local` に、接続先とチーム ID を入れる（書き方は [`.env.example`](.env.example)）。
+2. `app.json` の `ios.buildNumber` を、前に配った版より大きくしてコミットする。
+3. `npm run ios:release` を実行する。足りない値があれば、ここで止まる。なければ `ios/` を作り直して Xcode を開く。
+4. Xcode で、実行先を Any iOS Device にして Product > Archive を選ぶ。
+
+共有の拡張のバージョンは、`ios/` を作り直したときだけ本体とそろいます。`expo prebuild --no-clean` で作ったものは配らないでください。
+
 ## お店の候補データの出典
 
 お店を登録するときに出る候補には、[Overture Maps Foundation](https://overturemaps.org/) の places データ（`2026-12-16.0`）を加工したものを使っています。出典の文は [Overture の案内](https://docs.overturemaps.org/attribution/#places)のとおりです。
