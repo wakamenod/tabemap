@@ -12,6 +12,7 @@ import {
 
 import { HeaderCancelButton } from '@/components/header-cancel-button';
 import { LinkToRegister } from '@/components/link-to-register';
+import { RegisteredNotice } from '@/components/registered-notice';
 import { RestaurantForm } from '@/components/restaurant-form';
 import {
   RestaurantApiError,
@@ -25,8 +26,10 @@ import {
   LinkNotAttachedError,
   useCreateRestaurant,
 } from '@/features/restaurants/use-create-restaurant';
+import { useRestaurants } from '@/features/restaurants/use-restaurants';
 import { getOpenedShare } from '@/features/saved-links/incoming-share';
 import { SavedLinkApiError, type SavedLinkApiFailure } from '@/features/saved-links/saved-link-api';
+import { useAttachLink } from '@/features/saved-links/use-attach-link';
 import { useSavePendingLink } from '@/features/saved-links/use-save-pending-link';
 import { useSavedLinks } from '@/features/saved-links/use-saved-links';
 
@@ -39,8 +42,7 @@ const FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
 const LINK_FAILURE_MESSAGE: Record<SavedLinkApiFailure, string> = {
   network:
     '通信できず、リンクの保存を確認できませんでした。接続を確認して、もう一度お試しください。',
-  // お店に付けずに保存するので、restaurantGone にはならない
-  restaurantGone: 'リンクを保存できませんでした。もう一度お試しください。',
+  restaurantGone: 'お店が見つかりませんでした。別の端末などで削除された可能性があります。',
   rejected: 'リンクを保存できませんでした。ログインし直してからお試しください。',
   server: 'リンクを保存できませんでした。時間をおいて、もう一度お試しください。',
 };
@@ -69,7 +71,9 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
   const router = useRouter();
   const { mutate, reset, isPending, error, data: created } = useCreateRestaurant();
   const savePending = useSavePendingLink();
+  const attach = useAttachLink();
   const { data: savedLinks } = useSavedLinks();
+  const { data: restaurants } = useRestaurants();
 
   // 開いたときのものを使い続ける。裏で一覧が取り直されても、入力の途中では変えない。
   const [source] = useState(() => {
@@ -84,6 +88,17 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
   const [newLinkId] = useState(() => randomUUID());
   // 「あとで登録」に同じリンクがあれば、その続きとして扱う。お店に付けると、そこから消える。
   const pendingLink = savedLinks?.find((link) => link.restaurantId === null && link.url === url);
+  const linkToSave = url === null ? null : { id: pendingLink?.id ?? newLinkId, url };
+  // このリンクが付いている、ほかのお店
+  const linkedRestaurants =
+    restaurants?.filter(
+      (restaurant) =>
+        restaurant.id !== id &&
+        savedLinks?.some((link) => link.restaurantId === restaurant.id && link.url === url),
+    ) ?? [];
+  const [isLinkedNoticeClosed, setIsLinkedNoticeClosed] = useState(false);
+  /** 「別のお店として登録」を選んだ候補 */
+  const [closedOvertureId, setClosedOvertureId] = useState<string | null>(null);
   // state の変更が画面に反映される前に 2 回目が押されることがあるので、
   // その場で書き換わる ref でも送信中かどうかを見る。
   const isSubmittingRef = useRef(false);
@@ -92,6 +107,11 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
   useEffect(() => {
     if (isLinkSaved) router.dismissTo('/');
   }, [isLinkSaved, router]);
+
+  const attachedId = attach.isSuccess ? attach.variables.restaurantId : undefined;
+  useEffect(() => {
+    if (attachedId) router.replace({ pathname: '/restaurant/[id]', params: { id: attachedId } });
+  }, [attachedId, router]);
 
   // 閉じるのは、保存済みになったことが画面に反映されてから。mutate の onSuccess で閉じると、
   // まだ「入力途中」と見なされて、破棄の確認が出てしまう。
@@ -104,8 +124,9 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     savePending.reset();
+    attach.reset();
     mutate(
-      { id, values, link: url === null ? null : { id: pendingLink?.id ?? newLinkId, url } },
+      { id, values, link: linkToSave },
       {
         // 成功したときは ref を戻さない。画面が閉じるまでの間に、もう一度送らないようにするため。
         onError: (e) => {
@@ -121,6 +142,7 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     reset();
+    attach.reset();
     savePending.mutate(
       { id: newLinkId, url: linkUrl },
       {
@@ -134,10 +156,57 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
     );
   }
 
-  // お店だけ先に登録できているときは、「あとで登録」に入れると別のお店になってしまう
-  const canSaveLinkOnly = shareId !== undefined && !(error instanceof LinkNotAttachedError);
-  const isBusy = isPending || savePending.isPending;
-  const isSaved = created !== undefined || isLinkSaved;
+  function handleAttach(restaurantId: string) {
+    if (linkToSave === null || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    reset();
+    savePending.reset();
+    attach.mutate(
+      { link: linkToSave, restaurantId },
+      {
+        onSuccess: () => AccessibilityInfo.announceForAccessibility('リンクを追加しました'),
+        onError: (e) => {
+          isSubmittingRef.current = false;
+          console.warn('リンクを追加できませんでした', e);
+          AccessibilityInfo.announceForAccessibility(linkFailureMessage(e));
+        },
+      },
+    );
+  }
+
+  // お店だけ先に登録できていることがある（リンクを保存できなかった、応答が届かなかった）。
+  // そのときにリンクを別の所へ保存すると、このお店に付かなくなる。
+  const isRestaurantCreated =
+    error instanceof LinkNotAttachedError ||
+    (restaurants?.some((restaurant) => restaurant.id === id) ?? false);
+  const canSaveLinkOnly = shareId !== undefined && !isRestaurantCreated;
+  const isBusy = isPending || savePending.isPending || attach.isPending;
+  const isSaved = created !== undefined || isLinkSaved || attach.isSuccess;
+
+  /** 選んだ候補のお店が登録済みなら、新しく登録する代わりに、リンクを足すことを勧める */
+  function renderPlaceNotice(overtureId: string) {
+    if (url === null || isRestaurantCreated || overtureId === closedOvertureId) return null;
+    const registered = restaurants?.find(
+      (restaurant) => restaurant.id !== id && restaurant.overtureId === overtureId,
+    );
+    // このリンクも付いているなら、上の案内で伝えている
+    if (!registered || linkedRestaurants.includes(registered)) return null;
+    return (
+      <RegisteredNotice
+        message={`「${registered.name}」は登録済みです。`}
+        actions={[
+          {
+            label: `登録済みの「${registered.name}」にリンクを追加`,
+            onPress: () => handleAttach(registered.id),
+            isBusy: attach.isPending,
+          },
+          { label: '別のお店として登録', onPress: () => setClosedOvertureId(overtureId) },
+        ]}
+        disabled={isBusy || isSaved}
+        errorMessage={attach.error && linkFailureMessage(attach.error)}
+      />
+    );
+  }
 
   return (
     <>
@@ -164,6 +233,26 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
         header={
           source && (
             <LinkToRegister url={url}>
+              {!isLinkedNoticeClosed &&
+                !isSaved &&
+                linkedRestaurants.map((restaurant) => (
+                  <RegisteredNotice
+                    key={restaurant.id}
+                    message={`「${restaurant.name}」に登録済みです。`}
+                    actions={[
+                      {
+                        label: 'お店を見る',
+                        onPress: () =>
+                          router.replace({
+                            pathname: '/restaurant/[id]',
+                            params: { id: restaurant.id },
+                          }),
+                      },
+                      { label: '別のお店として登録', onPress: () => setIsLinkedNoticeClosed(true) },
+                    ]}
+                    disabled={isBusy}
+                  />
+                ))}
               {pendingLink && (
                 <Text style={styles.message}>「あとで登録」に入っているリンクです。</Text>
               )}
@@ -178,6 +267,7 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
             </LinkToRegister>
           )
         }
+        renderPlaceNotice={renderPlaceNotice}
       />
     </>
   );

@@ -1,7 +1,12 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 
 import { useAuth } from '@/features/auth/auth-context';
-import { fetchSavedLinks, SavedLinkApiError } from '@/features/saved-links/saved-link-api';
+import {
+  fetchSavedLinks,
+  SavedLinkApiError,
+  type LinkToSave,
+} from '@/features/saved-links/saved-link-api';
+import type { SavedLink } from '@/features/saved-links/types';
 
 const MAX_RETRIES = 2;
 
@@ -22,4 +27,20 @@ export function useSavedLinks() {
       failureCount < MAX_RETRIES &&
       !(error instanceof SavedLinkApiError && error.reason === 'rejected'),
   });
+}
+
+/**
+ * お店に付けたリンクを、取り直しを待たずに一覧へ反映する。
+ * まだ一覧を取得できていないとき（undefined）は、1 件だけの一覧に見えてしまうので足さない。
+ */
+export function withAttachedLink(
+  current: SavedLink[] | undefined,
+  { id, url }: LinkToSave,
+  restaurantId: string,
+): SavedLink[] | undefined {
+  if (!current) return undefined;
+  const others = current.filter(
+    (link) => link.id !== id && !(link.url === url && link.restaurantId === restaurantId),
+  );
+  return [{ id, url, restaurantId, createdAt: new Date().toISOString() }, ...others];
 }

@@ -55,6 +55,8 @@ type Props = {
   autoFocusName?: boolean;
   /** 入力欄の上に出すもの */
   header?: ReactNode;
+  /** お店の候補を選んだとき、店名の下に出すもの。渡るのは選んだ候補の Overture の id */
+  renderPlaceNotice?: (overtureId: string) => ReactNode;
 };
 
 /** お店の入力フォーム。保存のしかたは知らず、入力と検証だけを受け持つ。 */
@@ -69,6 +71,7 @@ export function RestaurantForm({
   nameHint = null,
   autoFocusName = false,
   header,
+  renderPlaceNotice,
 }: Props) {
   const insets = useSafeAreaInsets();
   const {
@@ -88,6 +91,7 @@ export function RestaurantForm({
   const name = useWatch({ control, name: 'name' });
   const address = useWatch({ control, name: 'address' });
   const coords = useWatch({ control, name: 'coords' });
+  const overtureId = useWatch({ control, name: 'overtureId' });
 
   // 許可を求めるのは地図のため。候補には、許可されていれば同じ現在地を使うだけにする。
   const location = useCurrentLocation();
@@ -237,6 +241,8 @@ export function RestaurantForm({
             </Field>
           )}
         />
+
+        {overtureId !== null && renderPlaceNotice?.(overtureId)}
 
         <Controller
           control={control}

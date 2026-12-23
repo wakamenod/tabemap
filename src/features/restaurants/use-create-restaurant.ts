@@ -5,7 +5,8 @@ import { createRestaurant, type NewRestaurant } from '@/features/restaurants/res
 import type { Restaurant } from '@/features/restaurants/types';
 import { restaurantsQueryKey } from '@/features/restaurants/use-restaurants';
 import { attachLink, type LinkToSave } from '@/features/saved-links/saved-link-api';
-import { savedLinksQueryKey } from '@/features/saved-links/use-saved-links';
+import type { SavedLink } from '@/features/saved-links/types';
+import { savedLinksQueryKey, withAttachedLink } from '@/features/saved-links/use-saved-links';
 
 /** お店は登録できたが、リンクを付けられなかった */
 export class LinkNotAttachedError extends Error {
@@ -43,12 +44,17 @@ export function useCreateRestaurant() {
 
   return useMutation({
     mutationFn: createRestaurantWithLink,
-    onSuccess: (created) => {
+    onSuccess: (created, { link }) => {
       // 返ってきた行を、取り直しを待たずに一覧へ足す。登録の直後に通信が切れても表示できる。
       // まだ一覧を取得できていないとき（undefined）は、1 件だけの一覧に見えてしまうので足さない。
       queryClient.setQueryData<Restaurant[]>(restaurantsQueryKey(userId), (current) =>
         current ? [created, ...current.filter(({ id }) => id !== created.id)] : undefined,
       );
+      if (link) {
+        queryClient.setQueryData<SavedLink[]>(savedLinksQueryKey(userId), (current) =>
+          withAttachedLink(current, link, created.id),
+        );
+      }
     },
     // 成功でも失敗でも、サーバーと合わせるため裏で取り直す。
     // 失敗に見えても、応答が届かなかっただけで登録はできていることがある。

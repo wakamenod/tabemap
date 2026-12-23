@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { deleteRestaurant } from '@/features/restaurants/restaurant-api';
 import type { Restaurant } from '@/features/restaurants/types';
 import { restaurantsQueryKey } from '@/features/restaurants/use-restaurants';
+import { savedLinksQueryKey } from '@/features/saved-links/use-saved-links';
 
 /** お店を削除し、成功したら一覧から外すフック。失敗しても自動では送り直さない。 */
 export function useDeleteRestaurant() {
@@ -23,6 +24,8 @@ export function useDeleteRestaurant() {
     // 失敗に見えても、応答が届かなかっただけで削除はできていることがある
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: restaurantsQueryKey(userId) });
+      // お店に付いていたリンクも、DB で一緒に消える
+      queryClient.invalidateQueries({ queryKey: savedLinksQueryKey(userId) });
     },
   });
 }

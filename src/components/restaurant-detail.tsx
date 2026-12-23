@@ -64,7 +64,8 @@ function LocationMap({ coords }: { coords: Coordinates }) {
   );
 }
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+/** 見出しと中身の 1 組 */
+export function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
       <Text style={styles.label}>{label}</Text>

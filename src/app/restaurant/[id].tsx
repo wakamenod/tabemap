@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RestaurantDetail } from '@/components/restaurant-detail';
+import { RestaurantLinks } from '@/components/restaurant-links';
 import { RestaurantListStatus } from '@/components/restaurant-list-status';
 import { RestaurantUnavailable } from '@/components/restaurant-unavailable';
 import {
@@ -22,6 +23,7 @@ import {
 import type { Restaurant } from '@/features/restaurants/types';
 import { useDeleteRestaurant } from '@/features/restaurants/use-delete-restaurant';
 import { useRestaurant } from '@/features/restaurants/use-restaurant';
+import { useSavedLinks } from '@/features/saved-links/use-saved-links';
 import { useConfirmLeave } from '@/hooks/use-confirm-leave';
 
 const DELETE_FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
@@ -40,6 +42,8 @@ function RestaurantDetailContent({ id }: { id: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { restaurant, missingReason, isError, isFetching, refetch } = useRestaurant(id);
+  const { data: savedLinks } = useSavedLinks();
+  const hasLinks = savedLinks?.some(({ restaurantId }) => restaurantId === id) ?? false;
   const {
     mutate: remove,
     isPending: isDeleting,
@@ -77,7 +81,8 @@ function RestaurantDetailContent({ id }: { id: string }) {
   }
 
   function confirmDelete(target: Restaurant) {
-    Alert.alert('お店を削除しますか？', `「${target.name}」を削除します。元には戻せません。`, [
+    const what = hasLinks ? `「${target.name}」と、保存したリンク` : `「${target.name}」`;
+    Alert.alert('お店を削除しますか？', `${what}を削除します。元には戻せません。`, [
       { text: 'キャンセル', style: 'cancel' },
       { text: '削除する', style: 'destructive', onPress: () => handleDelete(target) },
     ]);
@@ -111,6 +116,7 @@ function RestaurantDetailContent({ id }: { id: string }) {
       )}
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <RestaurantDetail restaurant={shown} />
+        <RestaurantLinks restaurantId={id} />
 
         <View style={styles.actions}>
           {deleteError && <Text style={styles.error}>{deleteFailureMessage(deleteError)}</Text>}
