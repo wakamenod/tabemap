@@ -168,7 +168,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   searchButton: {
-    height: 44,
+    // 大きな文字サイズで折り返しても、文字が枠に収まるようにする
+    minHeight: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#2563eb',
@@ -179,6 +182,7 @@ const styles = StyleSheet.create({
     borderColor: '#d1d5db',
   },
   searchText: {
+    textAlign: 'center',
     fontSize: 15,
     fontWeight: '600',
     color: '#2563eb',

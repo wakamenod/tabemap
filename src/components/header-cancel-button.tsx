@@ -14,7 +14,10 @@ export function HeaderCancelButton({ onPress }: Props) {
       hitSlop={8}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <Text style={styles.text}>キャンセル</Text>
+      {/* ヘッダーの高さは文字サイズで変わらないので、収まる大きさまでにする */}
+      <Text style={styles.text} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+        キャンセル
+      </Text>
     </Pressable>
   );
 }
