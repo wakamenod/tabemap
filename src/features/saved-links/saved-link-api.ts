@@ -69,6 +69,12 @@ export async function attachLink({ id, url }: LinkToSave, restaurantId: string):
   await deleteSavedLink(id);
 }
 
+/** リンクだけを「あとで登録」に入れる。同じリンクが既に入っているときも成功にする */
+export async function savePendingLink({ id, url }: LinkToSave): Promise<void> {
+  const { error, status } = await supabase.from('saved_links').insert({ id, url });
+  if (error && error.code !== UNIQUE_VIOLATION) throw new SavedLinkApiError(status, error.code);
+}
+
 /** リンクを消す。既になかったときも成功にする */
 export async function deleteSavedLink(id: string): Promise<void> {
   const { error, status } = await supabase.from('saved_links').delete().eq('id', id);

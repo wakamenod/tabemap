@@ -84,6 +84,7 @@ function RootNavigator() {
             name="restaurant/[id]/edit"
             options={{ title: 'お店を編集', presentation: 'modal' }}
           />
+          <Stack.Screen name="saved-links" options={{ title: 'あとで登録' }} />
           <Stack.Screen name="data-sources" options={{ title: 'データの出典' }} />
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'}>

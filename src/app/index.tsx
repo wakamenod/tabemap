@@ -6,11 +6,13 @@ import MapView from 'react-native-maps';
 import { AddRestaurantButton } from '@/components/add-restaurant-button';
 import { CurrentLocationButton } from '@/components/current-location-button';
 import { NoticeBanner } from '@/components/notice-banner';
+import { PendingLinksButton } from '@/components/pending-links-button';
 import { RestaurantList } from '@/components/restaurant-list';
 import { RestaurantListStatus } from '@/components/restaurant-list-status';
 import { RestaurantMarker } from '@/components/restaurant-marker';
 import { hasCoords, type Restaurant } from '@/features/restaurants/types';
 import { useRestaurants } from '@/features/restaurants/use-restaurants';
+import { useSavedLinks } from '@/features/saved-links/use-saved-links';
 import { useCurrentLocation, type LocationState } from '@/hooks/use-current-location';
 import { regionFromCoordinates, TOKYO_STATION } from '@/lib/geo';
 
@@ -39,6 +41,9 @@ export default function MapScreen() {
   const { createdId } = useLocalSearchParams<{ createdId?: string }>();
   const location = useCurrentLocation();
   const { data: restaurants, isError, isFetching, refetch } = useRestaurants();
+
+  const { data: savedLinks } = useSavedLinks();
+  const pendingCount = savedLinks?.filter(({ restaurantId }) => restaurantId === null).length ?? 0;
 
   // ref は「再レンダリングを起こさずに値を持ち続けたい」ときの入れ物。
   // MapView の実体を掴んで animateToRegion() を呼ぶために使う。
@@ -158,6 +163,12 @@ export default function MapScreen() {
       </View>
 
       <View style={styles.listSection}>
+        {pendingCount > 0 && (
+          <PendingLinksButton
+            count={pendingCount}
+            onPress={() => router.navigate('/saved-links')}
+          />
+        )}
         {/* 取得済みのデータがあれば、再取得に失敗しても一覧は出したままにする */}
         {(isError || !restaurants) && (
           <RestaurantListStatus

@@ -1,7 +1,14 @@
 import { randomUUID } from 'expo-crypto';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { HeaderCancelButton } from '@/components/header-cancel-button';
 import { LinkToRegister } from '@/components/link-to-register';
@@ -19,6 +26,9 @@ import {
   useCreateRestaurant,
 } from '@/features/restaurants/use-create-restaurant';
 import { getOpenedShare } from '@/features/saved-links/incoming-share';
+import { SavedLinkApiError, type SavedLinkApiFailure } from '@/features/saved-links/saved-link-api';
+import { useSavePendingLink } from '@/features/saved-links/use-save-pending-link';
+import { useSavedLinks } from '@/features/saved-links/use-saved-links';
 
 const FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
   network: '通信できず、登録を確認できませんでした。接続を確認して、もう一度お試しください。',
@@ -26,27 +36,62 @@ const FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
   server: '登録できませんでした。時間をおいて、もう一度お試しください。',
 };
 
+const LINK_FAILURE_MESSAGE: Record<SavedLinkApiFailure, string> = {
+  network:
+    '通信できず、リンクの保存を確認できませんでした。接続を確認して、もう一度お試しください。',
+  // お店に付けずに保存するので、restaurantGone にはならない
+  restaurantGone: 'リンクを保存できませんでした。もう一度お試しください。',
+  rejected: 'リンクを保存できませんでした。ログインし直してからお試しください。',
+  server: 'リンクを保存できませんでした。時間をおいて、もう一度お試しください。',
+};
+
 const LINK_NOT_ATTACHED_MESSAGE =
   'お店は登録しましたが、リンクを保存できませんでした。もう一度「登録する」を押すと、リンクだけを送り直せます。';
 
 export default function NewRestaurantScreen() {
-  /** shareId: 共有から開いたとき */
-  const { shareId } = useLocalSearchParams<{ shareId?: string }>();
+  /** shareId: 共有から開いたとき / savedLinkId: 「あとで登録」のリンクから開いたとき */
+  const { shareId, savedLinkId } = useLocalSearchParams<{
+    shareId?: string;
+    savedLinkId?: string;
+  }>();
   // key: 画面を閉じずに引数だけが変わったとき、前の入力内容を引き継がない
-  return <NewRestaurant key={shareId} shareId={shareId} />;
+  return (
+    <NewRestaurant key={`${shareId}/${savedLinkId}`} shareId={shareId} savedLinkId={savedLinkId} />
+  );
 }
 
-function NewRestaurant({ shareId }: { shareId: string | undefined }) {
+type NewRestaurantProps = {
+  shareId: string | undefined;
+  savedLinkId: string | undefined;
+};
+
+function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
   const router = useRouter();
-  // 開いたときのものを使い続ける
-  const [share] = useState(() => (shareId === undefined ? null : getOpenedShare(shareId)));
-  const [linkId] = useState(() => randomUUID());
-  const { mutate, isPending, error, data: created } = useCreateRestaurant();
+  const { mutate, reset, isPending, error, data: created } = useCreateRestaurant();
+  const savePending = useSavePendingLink();
+  const { data: savedLinks } = useSavedLinks();
+
+  // 開いたときのものを使い続ける。裏で一覧が取り直されても、入力の途中では変えない。
+  const [source] = useState(() => {
+    if (shareId !== undefined) return getOpenedShare(shareId);
+    const saved = savedLinks?.find(({ id }) => id === savedLinkId);
+    return saved ? { url: saved.url, nameHint: null } : null;
+  });
+  const url = source?.url ?? null;
+
   // 画面を開いている間は同じ id を使い、失敗して送り直しても 1 件になるようにする
   const [id] = useState(() => randomUUID());
+  const [newLinkId] = useState(() => randomUUID());
+  // 「あとで登録」に同じリンクがあれば、その続きとして扱う。お店に付けると、そこから消える。
+  const pendingLink = savedLinks?.find((link) => link.restaurantId === null && link.url === url);
   // state の変更が画面に反映される前に 2 回目が押されることがあるので、
   // その場で書き換わる ref でも送信中かどうかを見る。
   const isSubmittingRef = useRef(false);
+
+  const isLinkSaved = savePending.isSuccess;
+  useEffect(() => {
+    if (isLinkSaved) router.dismissTo('/');
+  }, [isLinkSaved, router]);
 
   // 閉じるのは、保存済みになったことが画面に反映されてから。mutate の onSuccess で閉じると、
   // まだ「入力途中」と見なされて、破棄の確認が出てしまう。
@@ -58,8 +103,9 @@ function NewRestaurant({ shareId }: { shareId: string | undefined }) {
   function handleSubmit(values: RestaurantFormValues) {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
+    savePending.reset();
     mutate(
-      { id, values, link: share?.url ? { id: linkId, url: share.url } : null },
+      { id, values, link: url === null ? null : { id: pendingLink?.id ?? newLinkId, url } },
       {
         // 成功したときは ref を戻さない。画面が閉じるまでの間に、もう一度送らないようにするため。
         onError: (e) => {
@@ -70,6 +116,28 @@ function NewRestaurant({ shareId }: { shareId: string | undefined }) {
       },
     );
   }
+
+  function handleSaveLinkOnly(linkUrl: string) {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    reset();
+    savePending.mutate(
+      { id: newLinkId, url: linkUrl },
+      {
+        onSuccess: () => AccessibilityInfo.announceForAccessibility('あとで登録に保存しました'),
+        onError: (e) => {
+          isSubmittingRef.current = false;
+          console.warn('リンクを保存できませんでした', e);
+          AccessibilityInfo.announceForAccessibility(linkFailureMessage(e));
+        },
+      },
+    );
+  }
+
+  // お店だけ先に登録できているときは、「あとで登録」に入れると別のお店になってしまう
+  const canSaveLinkOnly = shareId !== undefined && !(error instanceof LinkNotAttachedError);
+  const isBusy = isPending || savePending.isPending;
+  const isSaved = created !== undefined || isLinkSaved;
 
   return (
     <>
@@ -87,19 +155,108 @@ function NewRestaurant({ shareId }: { shareId: string | undefined }) {
         initialValues={EMPTY_RESTAURANT_FORM}
         submitLabel="登録する"
         onSubmit={handleSubmit}
-        isSaving={isPending}
-        isSaved={created !== undefined}
+        isSaving={isBusy}
+        isSaved={isSaved}
         errorMessage={error && failureMessage(error)}
         suggestsPlaces
-        nameHint={share?.nameHint}
-        autoFocusName={share !== null}
-        header={share && <LinkToRegister url={share.url} />}
+        nameHint={source?.nameHint}
+        autoFocusName={source !== null}
+        header={
+          source && (
+            <LinkToRegister url={url}>
+              {pendingLink && (
+                <Text style={styles.message}>「あとで登録」に入っているリンクです。</Text>
+              )}
+              {url !== null && canSaveLinkOnly && !pendingLink && (
+                <SaveLinkOnlyButton
+                  onPress={() => handleSaveLinkOnly(url)}
+                  isSaving={savePending.isPending}
+                  isDisabled={isBusy || isSaved}
+                  errorMessage={savePending.error && linkFailureMessage(savePending.error)}
+                />
+              )}
+            </LinkToRegister>
+          )
+        }
       />
     </>
   );
+}
+
+type SaveLinkOnlyButtonProps = {
+  onPress: () => void;
+  isSaving: boolean;
+  isDisabled: boolean;
+  errorMessage: string | null;
+};
+
+/** お店が分からないときや急いでいるときに、リンクだけを「あとで登録」に入れる */
+function SaveLinkOnlyButton({
+  onPress,
+  isSaving,
+  isDisabled,
+  errorMessage,
+}: SaveLinkOnlyButtonProps) {
+  return (
+    <View style={styles.linkOnly}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="リンクだけ保存"
+        accessibilityHint="お店は後から登録できます"
+        accessibilityState={{ disabled: isDisabled, busy: isSaving }}
+        onPress={onPress}
+        disabled={isDisabled}
+        style={({ pressed }) => [styles.linkOnlyButton, pressed && styles.pressed]}
+      >
+        {isSaving ? (
+          <ActivityIndicator />
+        ) : (
+          <Text style={styles.linkOnlyText}>リンクだけ保存（あとで登録）</Text>
+        )}
+      </Pressable>
+      {errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
+    </View>
+  );
+}
+
+function linkFailureMessage(error: Error): string {
+  return LINK_FAILURE_MESSAGE[error instanceof SavedLinkApiError ? error.reason : 'server'];
 }
 
 function failureMessage(error: Error): string {
   if (error instanceof LinkNotAttachedError) return LINK_NOT_ATTACHED_MESSAGE;
   return FAILURE_MESSAGE[error instanceof RestaurantApiError ? error.reason : 'server'];
 }
+
+const styles = StyleSheet.create({
+  message: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#374151',
+  },
+  linkOnly: {
+    gap: 6,
+  },
+  linkOnlyButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#2563eb',
+    backgroundColor: '#ffffff',
+  },
+  linkOnlyText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#2563eb',
+  },
+  error: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#b91c1c',
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+});
