@@ -37,6 +37,7 @@ export type Database = {
           lat: number | null;
           lng: number | null;
           google_place_id: string | null;
+          overture_id: string | null;
           rating: number | null;
           comment: string | null;
           visited_at: string | null;
@@ -51,6 +52,7 @@ export type Database = {
           lat?: number | null;
           lng?: number | null;
           google_place_id?: string | null;
+          overture_id?: string | null;
           rating?: number | null;
           comment?: string | null;
           visited_at?: string | null;
@@ -65,6 +67,7 @@ export type Database = {
           lat?: number | null;
           lng?: number | null;
           google_place_id?: string | null;
+          overture_id?: string | null;
           rating?: number | null;
           comment?: string | null;
           visited_at?: string | null;
@@ -113,7 +116,13 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      // ログイン済みのときだけ呼べる。近い順にするなら near_lat と near_lng を両方送る。
+      search_places: {
+        Args: { q: string; near_lat?: number; near_lng?: number; lim?: number };
+        Returns: { id: string; name: string; address: string; lat: number; lng: number }[];
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };
