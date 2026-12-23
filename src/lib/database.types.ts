@@ -114,6 +114,38 @@ export type Database = {
           },
         ];
       };
+      saved_links: {
+        Row: {
+          id: string;
+          user_id: string;
+          restaurant_id: string | null;
+          url: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          restaurant_id?: string | null;
+          url: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          restaurant_id?: string | null;
+          url?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'saved_links_restaurant_fkey';
+            columns: ['restaurant_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
