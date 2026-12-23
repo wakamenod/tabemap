@@ -56,6 +56,7 @@
     "lint": "expo lint",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
     "places:build": "uv run --project scripts/places scripts/places/places.py build",
     "places:load": "uv run --project scripts/places scripts/places/places.py load",
     "places:sources": "uv run -q --project scripts/places scripts/places/places.py sources",
