@@ -3,7 +3,6 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
 
 import type { AddressSearchState } from '@/hooks/use-address-search';
-import { useCurrentLocation } from '@/hooks/use-current-location';
 import { regionFromCoordinates, TOKYO_STATION, type Coordinates } from '@/lib/geo';
 
 /** お店の位置が合っているかを確かめる広さ（km） */
@@ -14,6 +13,8 @@ const BROWSE_RADIUS_KM = 1.5;
 type Props = {
   address: string;
   value: Coordinates | null;
+  /** 位置が決まる前に見せる場所。分からなければ null */
+  currentCoords: Coordinates | null;
   searchState: AddressSearchState;
   onSearch: () => void;
   /** 地図が押された */
@@ -22,10 +23,11 @@ type Props = {
   disabled?: boolean;
 };
 
-/** お店の位置を、住所からの検索か、地図を押すことで決める */
+/** お店の位置を、住所からの検索か、地図を押すことで決める。お店の候補から決まった位置も表示する */
 export function LocationPicker({
   address,
   value,
+  currentCoords,
   searchState,
   onSearch,
   onPick,
@@ -34,8 +36,6 @@ export function LocationPicker({
 }: Props) {
   const mapRef = useRef<MapView | null>(null);
   const [isMapReady, setIsMapReady] = useState(false);
-  const location = useCurrentLocation();
-  const currentCoords = location.status === 'granted' ? location.coords : null;
   // 自分で地図を動かした後や、位置が決まった後は、現在地へ動かさない
   const keepRegionRef = useRef(value !== null);
   // 位置が決まっているお店の編集では、その場所から始める
@@ -50,7 +50,7 @@ export function LocationPicker({
     mapRef.current?.animateToRegion(regionFromCoordinates(currentCoords, BROWSE_RADIUS_KM), 0);
   }, [isMapReady, currentCoords]);
 
-  // 住所から見つかったときだけ、その場所へ寄る。地図を押して決めたときは、
+  // 住所やお店の候補から決まったときだけ、その場所へ寄る。地図を押して決めたときは、
   // もう見えている場所なので動かさない。
   const foundAddress = searchState.status === 'found' ? searchState.address : null;
   useEffect(() => {
@@ -145,7 +145,7 @@ function locationMessage(
     case 'failed':
       return `位置を探せませんでした。接続を確認してください。${howToContinue(value)}`;
     case 'found':
-      // 探した後に住所を書き換えると、住所と違う場所のピンが残ってしまう
+      // 位置が決まった後に住所を書き換えると、住所と違う場所のピンが残ってしまう
       return searchState.address === address.trim()
         ? 'ピンの位置を確かめてください。違っていたら、地図を押して直せます。'
         : '住所が変わっています。もう一度探すか、地図を押して直してください。';

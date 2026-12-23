@@ -72,6 +72,7 @@ export default function NewRestaurantScreen() {
         isSaving={isPending}
         isSaved={created !== undefined}
         errorMessage={error && failureMessage(error)}
+        suggestsPlaces
       />
     </>
   );

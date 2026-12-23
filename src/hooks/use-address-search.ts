@@ -6,7 +6,7 @@ import { geocodeAddress } from '@/lib/geocode';
 export type AddressSearchState =
   | { status: 'idle' }
   | { status: 'searching' }
-  /** address: 探すのに使った住所。あとで住所が書き換えられたことに気づくために持つ */
+  /** address: 位置と組になっている住所。あとで住所が書き換えられたことに気づくために持つ */
   | { status: 'found'; address: string }
   | { status: 'notFound' }
   | { status: 'failed' };
@@ -45,11 +45,17 @@ export function useAddressSearch(onFound: (coords: Coordinates) => void) {
     if (coords) onFound(coords);
   }
 
+  /** 検索をやめて、住所と位置が別の方法（お店の候補）でそろったものとして扱う */
+  function markFound(address: string) {
+    latestRef.current += 1;
+    setState({ status: 'found', address });
+  }
+
   /** 検索をやめて、結果の表示も消す */
   function reset() {
     latestRef.current += 1;
     setState({ status: 'idle' });
   }
 
-  return { state, search, reset };
+  return { state, search, markFound, reset };
 }

@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -17,13 +18,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LocationPicker } from '@/components/location-picker';
+import { PlaceSuggestions } from '@/components/place-suggestions';
 import { StarRatingInput } from '@/components/star-rating-input';
+import type { Place } from '@/features/places/place-api';
 import {
   restaurantFormSchema,
   type RestaurantFormValues,
 } from '@/features/restaurants/restaurant-form-schema';
 import { useAddressSearch } from '@/hooks/use-address-search';
 import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
+import { useCurrentLocation } from '@/hooks/use-current-location';
 import type { Coordinates } from '@/lib/geo';
 
 type Props = {
@@ -38,6 +42,8 @@ type Props = {
   isSaved?: boolean;
   /** 保存に失敗したときの文言 */
   errorMessage?: string | null;
+  /** 店名の入力中に、お店の候補を出すか */
+  suggestsPlaces?: boolean;
 };
 
 /** お店の入力フォーム。保存のしかたは知らず、入力と検証だけを受け持つ。 */
@@ -48,6 +54,7 @@ export function RestaurantForm({
   isSaving = false,
   isSaved = false,
   errorMessage = null,
+  suggestsPlaces = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const {
@@ -67,7 +74,18 @@ export function RestaurantForm({
   const address = useWatch({ control, name: 'address' });
   const coords = useWatch({ control, name: 'coords' });
 
-  const { state: searchState, search, reset: resetSearch } = useAddressSearch(setCoords);
+  // 許可を求めるのは地図のため。候補には、許可されていれば同じ現在地を使うだけにする。
+  const location = useCurrentLocation();
+  const currentCoords = location.status === 'granted' ? location.coords : null;
+
+  // 候補を探すための店名。候補を選んだら空に戻し、次に店名を直すまで候補を出さない。
+  const [suggestionQuery, setSuggestionQuery] = useState('');
+  const isNameFocusedRef = useRef(false);
+  // 日本語の変換中に候補を選ぶと、キーボードが閉じるときに変換中だった文字が確定し、
+  // 選んだ店名を上書きする変更として届く。選んでから入力欄を離れるまでは、変更を無視する。
+  const ignoresNameChangeRef = useRef(false);
+
+  const { state: searchState, search, markFound, reset: resetSearch } = useAddressSearch(setCoords);
   const isSearching = searchState.status === 'searching';
   // 保存した後も、画面が閉じるまでの間に押せないようにする
   const isLocked = isSaving || isSaved;
@@ -77,6 +95,55 @@ export function RestaurantForm({
   function setCoords(next: Coordinates | null) {
     // setValue は既定では「入力途中」と見なされないので、shouldDirty を付ける
     setValue('coords', next, { shouldDirty: true });
+  }
+
+  function handleNameFocusChange(isFocused: boolean) {
+    isNameFocusedRef.current = isFocused;
+    ignoresNameChangeRef.current = false;
+  }
+
+  function handleNameChange(name: string) {
+    if (!suggestsPlaces) return;
+    setSuggestionQuery(name);
+    // 支店名を足すなどの手直しなら同じお店のままだが、全部消したら別のお店の入力とみなす。
+    // 違うお店の id が残るより、手入力と同じ扱いになるほうがよい。
+    if (name.trim() === '') setValue('overtureId', null);
+  }
+
+  function selectPlace(place: Place) {
+    // 出したままだと、位置を確かめる地図が隠れる
+    Keyboard.dismiss();
+    if (getValues('address').trim() === '' && getValues('coords') === null) {
+      ignoresNameChangeRef.current = isNameFocusedRef.current;
+      applyPlace(place);
+      return;
+    }
+    Alert.alert(
+      '住所と位置を置き換えますか？',
+      place.address === ''
+        ? `「${place.name}」の位置に変わります。この候補には住所がないため、入力済みの住所は消えます。`
+        : `「${place.name}」の住所と位置に変わります。\n${place.address}`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        { text: '置き換える', onPress: () => applyPlace(place) },
+      ],
+    );
+  }
+
+  function applyPlace(place: Place) {
+    // 検証に失敗した後なら、店名のエラーもここで消す
+    setValue('name', place.name, { shouldDirty: true, shouldValidate: true });
+    setValue('address', place.address, { shouldDirty: true });
+    setValue('overtureId', place.id, { shouldDirty: true });
+    setCoords(place.coords);
+    // 住所を探している途中なら、その結果で上書きされないように止める
+    markFound(place.address);
+    setSuggestionQuery('');
+    AccessibilityInfo.announceForAccessibilityWithOptions(
+      `${place.name}を入力しました。ピンの位置を確かめてください。`,
+      // 候補が消えて読み上げの位置が動くので、その読み上げに消されないようにする
+      { queue: true },
+    );
   }
 
   function searchAddress() {
@@ -117,11 +184,27 @@ export function RestaurantForm({
                 // 入力欄を選んだときに、何が問題なのかも読み上げる
                 accessibilityHint={fieldState.error?.message}
                 value={field.value}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
+                onChangeText={(name) => {
+                  if (ignoresNameChangeRef.current) return;
+                  field.onChange(name);
+                  handleNameChange(name);
+                }}
+                onFocus={() => handleNameFocusChange(true)}
+                onBlur={() => {
+                  field.onBlur();
+                  handleNameFocusChange(false);
+                }}
                 editable={!isLocked}
                 returnKeyType="done"
               />
+              {suggestionQuery.trim() !== '' && (
+                <PlaceSuggestions
+                  query={suggestionQuery}
+                  currentCoords={currentCoords}
+                  onSelect={selectPlace}
+                  disabled={isLocked}
+                />
+              )}
             </Field>
           )}
         />
@@ -150,6 +233,7 @@ export function RestaurantForm({
           <LocationPicker
             address={address}
             value={coords}
+            currentCoords={currentCoords}
             searchState={searchState}
             onSearch={searchAddress}
             onPick={(picked) => {
