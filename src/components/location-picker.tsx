@@ -37,7 +37,13 @@ export function LocationPicker({
   const location = useCurrentLocation();
   const currentCoords = location.status === 'granted' ? location.coords : null;
   // 自分で地図を動かした後や、位置が決まった後は、現在地へ動かさない
-  const keepRegionRef = useRef(false);
+  const keepRegionRef = useRef(value !== null);
+  // 位置が決まっているお店の編集では、その場所から始める
+  const [initialRegion] = useState(() =>
+    value
+      ? regionFromCoordinates(value, PIN_RADIUS_KM)
+      : regionFromCoordinates(TOKYO_STATION, BROWSE_RADIUS_KM),
+  );
 
   useEffect(() => {
     if (!isMapReady || !currentCoords || keepRegionRef.current) return;
@@ -94,7 +100,7 @@ export function LocationPicker({
           ref={mapRef}
           style={styles.map}
           accessibilityLabel="お店の位置を決める地図"
-          initialRegion={regionFromCoordinates(TOKYO_STATION, BROWSE_RADIUS_KM)}
+          initialRegion={initialRegion}
           showsUserLocation
           showsMyLocationButton={false}
           // 誤操作で傾いたり回ったりすると、小さな地図では戻しにくい
@@ -146,7 +152,7 @@ function locationMessage(
     case 'idle':
       return value
         ? '地図を押すと、位置を変えられます。'
-        : '住所から探すか、地図を押して決めます。位置なしでも登録できます。';
+        : '住所から探すか、地図を押して決めます。位置なしでも保存できます。';
   }
 }
 
@@ -154,7 +160,7 @@ function locationMessage(
 function howToContinue(value: Coordinates | null): string {
   return value
     ? 'ピンは前の位置のままです。地図を押して直すか、位置を消せます。'
-    : '住所を変えて探すか、地図を押して決められます。位置なしでも登録できます。';
+    : '住所を変えて探すか、地図を押して決められます。位置なしでも保存できます。';
 }
 
 const styles = StyleSheet.create({

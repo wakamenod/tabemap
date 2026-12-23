@@ -28,7 +28,7 @@ export function useConfirmDiscard({ hasUnsavedChanges, isSaving }: Options) {
     Alert.alert(
       isSaving ? '保存の途中です' : '入力した内容を破棄しますか？',
       isSaving
-        ? '今閉じても、お店が登録されることがあります。'
+        ? '今閉じても、入力した内容が保存されることがあります。'
         : '閉じると、入力した内容は消えます。',
       [
         { text: isSaving ? '待つ' : '入力を続ける', style: 'cancel' },

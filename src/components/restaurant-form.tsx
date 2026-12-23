@@ -19,7 +19,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocationPicker } from '@/components/location-picker';
 import { StarRatingInput } from '@/components/star-rating-input';
 import {
-  EMPTY_RESTAURANT_FORM,
   restaurantFormSchema,
   type RestaurantFormValues,
 } from '@/features/restaurants/restaurant-form-schema';
@@ -28,6 +27,10 @@ import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import type { Coordinates } from '@/lib/geo';
 
 type Props = {
+  /** 入力欄の最初の値。使うのは開いたときだけで、後から変えても入力内容は変わらない */
+  initialValues: RestaurantFormValues;
+  /** 保存ボタンの文言 */
+  submitLabel: string;
   /** 検証に通った入力内容を受け取る */
   onSubmit: (values: RestaurantFormValues) => void;
   isSaving?: boolean;
@@ -39,6 +42,8 @@ type Props = {
 
 /** お店の入力フォーム。保存のしかたは知らず、入力と検証だけを受け持つ。 */
 export function RestaurantForm({
+  initialValues,
+  submitLabel,
   onSubmit,
   isSaving = false,
   isSaved = false,
@@ -53,7 +58,7 @@ export function RestaurantForm({
     formState: { isDirty },
   } = useForm<RestaurantFormValues>({
     resolver: zodResolver(restaurantFormSchema),
-    defaultValues: EMPTY_RESTAURANT_FORM,
+    defaultValues: initialValues,
   });
 
   useConfirmDiscard({ hasUnsavedChanges: isDirty && !isSaved, isSaving });
@@ -66,7 +71,7 @@ export function RestaurantForm({
   const isSearching = searchState.status === 'searching';
   // 保存した後も、画面が閉じるまでの間に押せないようにする
   const isLocked = isSaving || isSaved;
-  // 探している途中で保存すると、もうすぐ見つかる位置が抜けたまま登録されてしまう
+  // 探している途中で保存すると、もうすぐ見つかる位置が抜けたまま保存されてしまう
   const canSubmit = !isLocked && !isSearching;
 
   function setCoords(next: Coordinates | null) {
@@ -192,7 +197,7 @@ export function RestaurantForm({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="登録する"
+          accessibilityLabel={submitLabel}
           accessibilityState={{ disabled: !canSubmit, busy: isSaving }}
           // handleSubmit は検証をしてから、通れば 1 つ目、通らなければ 2 つ目の関数を呼ぶ
           onPress={handleSubmit(onSubmit, handleInvalid)}
@@ -206,7 +211,7 @@ export function RestaurantForm({
           {isSaving ? (
             <ActivityIndicator color="#ffffff" />
           ) : (
-            <Text style={styles.buttonText}>登録する</Text>
+            <Text style={styles.buttonText}>{submitLabel}</Text>
           )}
         </Pressable>
       </ScrollView>

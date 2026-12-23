@@ -1,14 +1,18 @@
 import { randomUUID } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 
+import { HeaderCancelButton } from '@/components/header-cancel-button';
 import { RestaurantForm } from '@/components/restaurant-form';
 import {
   RestaurantApiError,
   type RestaurantApiFailure,
 } from '@/features/restaurants/restaurant-api';
-import type { RestaurantFormValues } from '@/features/restaurants/restaurant-form-schema';
+import {
+  EMPTY_RESTAURANT_FORM,
+  type RestaurantFormValues,
+} from '@/features/restaurants/restaurant-form-schema';
 import { useCreateRestaurant } from '@/features/restaurants/use-create-restaurant';
 
 const FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
@@ -54,20 +58,16 @@ export default function NewRestaurantScreen() {
       <Stack.Screen
         options={{
           headerLeft: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="キャンセル"
+            <HeaderCancelButton
               // back() と違い、この画面が直接開かれて戻る先がないときも地図に移れる
               onPress={() => router.dismissTo('/')}
-              hitSlop={8}
-              style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
-            >
-              <Text style={styles.cancelText}>キャンセル</Text>
-            </Pressable>
+            />
           ),
         }}
       />
       <RestaurantForm
+        initialValues={EMPTY_RESTAURANT_FORM}
+        submitLabel="登録する"
         onSubmit={handleSubmit}
         isSaving={isPending}
         isSaved={created !== undefined}
@@ -80,16 +80,3 @@ export default function NewRestaurantScreen() {
 function failureMessage(error: Error): string {
   return FAILURE_MESSAGE[error instanceof RestaurantApiError ? error.reason : 'server'];
 }
-
-const styles = StyleSheet.create({
-  cancel: {
-    paddingHorizontal: 8,
-  },
-  cancelText: {
-    fontSize: 16,
-    color: '#2563eb',
-  },
-  pressed: {
-    opacity: 0.5,
-  },
-});

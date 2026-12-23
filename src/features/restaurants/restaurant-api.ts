@@ -22,6 +22,14 @@ export class RestaurantApiError extends Error {
   }
 }
 
+/** 変更しようとしたお店が、もうない（別の端末などで削除された） */
+export class RestaurantNotFoundError extends Error {
+  constructor(id: string) {
+    super(`対象のお店がありません（id: ${id}）`);
+    this.name = 'RestaurantNotFoundError';
+  }
+}
+
 export async function fetchRestaurants(userId: string, signal: AbortSignal): Promise<Restaurant[]> {
   const { data, error, status } = await supabase
     .from('restaurants')
@@ -73,6 +81,41 @@ export async function createRestaurant({ id, values }: NewRestaurant): Promise<R
     .single();
 
   if (error) throw new RestaurantApiError(status, error);
+  return toRestaurant(data);
+}
+
+export type RestaurantUpdate = {
+  id: string;
+  /** 変更する項目だけ。1 つ以上あること */
+  changes: Partial<RestaurantFormValues>;
+};
+
+/**
+ * お店の一部の項目を変更し、変更後の行を返す。もう存在しなければ RestaurantNotFoundError。
+ *
+ * 登録と違って upsert は使わない。削除済みのお店を、もう一度作ってしまうため。
+ */
+export async function updateRestaurant({ id, changes }: RestaurantUpdate): Promise<Restaurant> {
+  const { name, address, coords, rating, comment } = changes;
+  const { data, error, status } = await supabase
+    .from('restaurants')
+    // undefined の列は送られず、今の値のまま残る。フォームにない列（google_place_id など）も同じ。
+    .update({
+      name,
+      address: address === undefined ? undefined : address || null,
+      lat: coords === undefined ? undefined : (coords?.latitude ?? null),
+      lng: coords === undefined ? undefined : (coords?.longitude ?? null),
+      rating,
+      comment: comment === undefined ? undefined : comment || null,
+    })
+    .eq('id', id)
+    // 対象が 0 行でもエラーにはならない。変更できた行を返してもらい、あったかどうかで見分ける。
+    .select()
+    // single() と違い、0 行のときはエラーではなく null になる
+    .maybeSingle();
+
+  if (error) throw new RestaurantApiError(status, error);
+  if (!data) throw new RestaurantNotFoundError(id);
   return toRestaurant(data);
 }
 
