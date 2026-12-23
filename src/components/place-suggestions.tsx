@@ -6,17 +6,28 @@ import { usePlaceSearch, type PlaceCandidate } from '@/features/places/use-place
 import { formatDistance, type Coordinates } from '@/lib/geo';
 
 type Props = {
-  /** 入力中の店名。空のときは、このコンポーネントごと外す（前の候補を引き継がないため） */
-  query: string;
+  /**
+   * 検索の語。前から順に、候補が見つかるまで試す。
+   * 探すものがないときは、このコンポーネントごと外す（前の候補を引き継がないため）
+   */
+  queries: readonly string[];
+  /** 本人の入力ではなく、共有された店名から探しているか */
+  isFromShare?: boolean;
   /** 近い順に並べ、距離を出すための現在地。分からなければ null */
   currentCoords: Coordinates | null;
   onSelect: (place: Place) => void;
   disabled?: boolean;
 };
 
-/** 入力中の店名に合うお店の候補。選ばずに、そのまま入力を続けてもよい。 */
-export function PlaceSuggestions({ query, currentCoords, onSelect, disabled = false }: Props) {
-  const search = usePlaceSearch(query, currentCoords);
+/** 店名に合うお店の候補。選ばずに、そのまま入力を続けてもよい。 */
+export function PlaceSuggestions({
+  queries,
+  isFromShare = false,
+  currentCoords,
+  onSelect,
+  disabled = false,
+}: Props) {
+  const search = usePlaceSearch(queries, currentCoords);
 
   // 画面に候補が増えただけでは読み上げられないので、件数を伝える。
   // 前の候補を出している間は伝えず、0 件や失敗は入力の邪魔になるので読み上げない。
@@ -34,10 +45,16 @@ export function PlaceSuggestions({ query, currentCoords, onSelect, disabled = fa
     return <Text style={styles.message}>候補を取得できませんでした</Text>;
   }
   if (search.candidates.length === 0) {
-    return <Text style={styles.message}>候補がありません。このまま入力できます</Text>;
+    return (
+      <Text style={styles.message}>
+        {isFromShare
+          ? '共有された店名では、候補が見つかりませんでした。店名を入力してください'
+          : '候補がありません。このまま入力できます'}
+      </Text>
+    );
   }
 
-  return (
+  const list = (
     <View style={styles.list}>
       {search.candidates.map((candidate, index) => (
         <Pressable
@@ -69,6 +86,14 @@ export function PlaceSuggestions({ query, currentCoords, onSelect, disabled = fa
       ))}
     </View>
   );
+  if (!isFromShare) return list;
+  return (
+    <View style={styles.fromShare}>
+      {/* 語を減らして探すことがあり、別のお店が混ざりうる */}
+      <Text style={styles.message}>共有された店名に近いお店</Text>
+      {list}
+    </View>
+  );
 }
 
 function describe({ name, address, distanceKm }: PlaceCandidate): string {
@@ -77,6 +102,9 @@ function describe({ name, address, distanceKm }: PlaceCandidate): string {
 }
 
 const styles = StyleSheet.create({
+  fromShare: {
+    gap: 6,
+  },
   list: {
     borderWidth: 1,
     borderColor: '#d1d5db',

@@ -20,11 +20,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocationPicker } from '@/components/location-picker';
 import { PlaceSuggestions } from '@/components/place-suggestions';
 import { StarRatingInput } from '@/components/star-rating-input';
+import { toNameQueries } from '@/features/places/name-queries';
 import type { Place } from '@/features/places/place-api';
 import {
   restaurantFormSchema,
   type RestaurantFormValues,
 } from '@/features/restaurants/restaurant-form-schema';
+import { useHasWaitingShare } from '@/features/saved-links/incoming-share';
 import { useAddressSearch } from '@/hooks/use-address-search';
 import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { useCurrentLocation } from '@/hooks/use-current-location';
@@ -44,6 +46,15 @@ type Props = {
   errorMessage?: string | null;
   /** 店名の入力中に、お店の候補を出すか */
   suggestsPlaces?: boolean;
+  /**
+   * 共有された店名。店名を入力するまでの間、候補の検索にだけ使う。
+   * 店名の欄には入れず、保存もしないこと
+   */
+  nameHint?: string | null;
+  /** 開いたときに店名の欄を選んだ状態にするか */
+  autoFocusName?: boolean;
+  /** 入力欄の上に出すもの */
+  header?: ReactNode;
 };
 
 /** お店の入力フォーム。保存のしかたは知らず、入力と検証だけを受け持つ。 */
@@ -55,6 +66,9 @@ export function RestaurantForm({
   isSaved = false,
   errorMessage = null,
   suggestsPlaces = false,
+  nameHint = null,
+  autoFocusName = false,
+  header,
 }: Props) {
   const insets = useSafeAreaInsets();
   const {
@@ -71,6 +85,7 @@ export function RestaurantForm({
   useConfirmDiscard({ hasUnsavedChanges: isDirty && !isSaved, isSaving });
 
   // 入力欄ではない所で値を使うときは useWatch で読む。値が変わると再レンダリングされる。
+  const name = useWatch({ control, name: 'name' });
   const address = useWatch({ control, name: 'address' });
   const coords = useWatch({ control, name: 'coords' });
 
@@ -80,6 +95,9 @@ export function RestaurantForm({
 
   // 候補を探すための店名。候補を選んだら空に戻し、次に店名を直すまで候補を出さない。
   const [suggestionQuery, setSuggestionQuery] = useState('');
+  const hasSuggestionQuery = suggestionQuery.trim() !== '';
+  const hintQueries = nameHint !== null && name.trim() === '' ? toNameQueries(nameHint) : [];
+  const hasWaitingShare = useHasWaitingShare();
   const isNameFocusedRef = useRef(false);
   // 日本語の変換中に候補を選ぶと、キーボードが閉じるときに変換中だった文字が確定し、
   // 選んだ店名を上書きする変更として届く。選んでから入力欄を離れるまでは、変更を無視する。
@@ -171,6 +189,13 @@ export function RestaurantForm({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
+        {hasWaitingShare && (
+          <Text style={styles.notice}>
+            別の共有が届いています。この画面を閉じると、続けて開きます。
+          </Text>
+        )}
+        {header}
+
         <Controller
           control={control}
           name="name"
@@ -196,10 +221,14 @@ export function RestaurantForm({
                 }}
                 editable={!isLocked}
                 returnKeyType="done"
+                autoFocus={autoFocusName}
               />
-              {suggestionQuery.trim() !== '' && (
+              {(hasSuggestionQuery || hintQueries.length > 0) && (
                 <PlaceSuggestions
-                  query={suggestionQuery}
+                  // 入力を始めたら、共有された店名の候補を引き継がない
+                  key={hasSuggestionQuery ? 'input' : 'share'}
+                  queries={hasSuggestionQuery ? [suggestionQuery] : hintQueries}
+                  isFromShare={!hasSuggestionQuery}
                   currentCoords={currentCoords}
                   onSelect={selectPlace}
                   disabled={isLocked}
@@ -356,6 +385,15 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     // Android では、何もしないと文字が上下の中央から始まる
     textAlignVertical: 'top',
+  },
+  notice: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#374151',
+    backgroundColor: '#fef3c7',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   error: {
     fontSize: 13,

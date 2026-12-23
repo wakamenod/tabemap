@@ -1,9 +1,10 @@
 import { randomUUID } from 'expo-crypto';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { HeaderCancelButton } from '@/components/header-cancel-button';
+import { LinkToRegister } from '@/components/link-to-register';
 import { RestaurantForm } from '@/components/restaurant-form';
 import {
   RestaurantApiError,
@@ -13,7 +14,11 @@ import {
   EMPTY_RESTAURANT_FORM,
   type RestaurantFormValues,
 } from '@/features/restaurants/restaurant-form-schema';
-import { useCreateRestaurant } from '@/features/restaurants/use-create-restaurant';
+import {
+  LinkNotAttachedError,
+  useCreateRestaurant,
+} from '@/features/restaurants/use-create-restaurant';
+import { getOpenedShare } from '@/features/saved-links/incoming-share';
 
 const FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
   network: '通信できず、登録を確認できませんでした。接続を確認して、もう一度お試しください。',
@@ -21,8 +26,21 @@ const FAILURE_MESSAGE: Record<RestaurantApiFailure, string> = {
   server: '登録できませんでした。時間をおいて、もう一度お試しください。',
 };
 
+const LINK_NOT_ATTACHED_MESSAGE =
+  'お店は登録しましたが、リンクを保存できませんでした。もう一度「登録する」を押すと、リンクだけを送り直せます。';
+
 export default function NewRestaurantScreen() {
+  /** shareId: 共有から開いたとき */
+  const { shareId } = useLocalSearchParams<{ shareId?: string }>();
+  // key: 画面を閉じずに引数だけが変わったとき、前の入力内容を引き継がない
+  return <NewRestaurant key={shareId} shareId={shareId} />;
+}
+
+function NewRestaurant({ shareId }: { shareId: string | undefined }) {
   const router = useRouter();
+  // 開いたときのものを使い続ける
+  const [share] = useState(() => (shareId === undefined ? null : getOpenedShare(shareId)));
+  const [linkId] = useState(() => randomUUID());
   const { mutate, isPending, error, data: created } = useCreateRestaurant();
   // 画面を開いている間は同じ id を使い、失敗して送り直しても 1 件になるようにする
   const [id] = useState(() => randomUUID());
@@ -41,7 +59,7 @@ export default function NewRestaurantScreen() {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     mutate(
-      { id, values },
+      { id, values, link: share?.url ? { id: linkId, url: share.url } : null },
       {
         // 成功したときは ref を戻さない。画面が閉じるまでの間に、もう一度送らないようにするため。
         onError: (e) => {
@@ -73,11 +91,15 @@ export default function NewRestaurantScreen() {
         isSaved={created !== undefined}
         errorMessage={error && failureMessage(error)}
         suggestsPlaces
+        nameHint={share?.nameHint}
+        autoFocusName={share !== null}
+        header={share && <LinkToRegister url={share.url} />}
       />
     </>
   );
 }
 
 function failureMessage(error: Error): string {
+  if (error instanceof LinkNotAttachedError) return LINK_NOT_ATTACHED_MESSAGE;
   return FAILURE_MESSAGE[error instanceof RestaurantApiError ? error.reason : 'server'];
 }

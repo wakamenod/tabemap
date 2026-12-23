@@ -28,25 +28,31 @@ export type PlaceSearchState =
   | { status: 'failed' };
 
 /**
- * 入力中の店名からお店の候補を探すフック。
+ * 店名からお店の候補を探すフック。
  *
+ * queries は試す順の検索の語。前のものが 0 件だったときだけ、次を試す。入力中の店名なら 1 つ。
  * currentCoords は端末の正確な現在地（分からなければ null）。サーバーには丸めて送る。
  * 前の候補を覚えているので、別の入力として始め直すときは、使う側のコンポーネントごと作り直す。
  */
-export function usePlaceSearch(input: string, currentCoords: Coordinates | null): PlaceSearchState {
+export function usePlaceSearch(
+  queries: readonly string[],
+  currentCoords: Coordinates | null,
+): PlaceSearchState {
   const auth = useAuth();
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null;
   const near = currentCoords && roundForSearch(currentCoords);
   // 空白の数だけが違う入力は、同じものとして扱う
-  const query = useDebouncedValue(input.trim().replace(/\s+/g, ' '), DEBOUNCE_MS);
+  // 配列は描画のたびに別のものになるので、1 つの文字列にして比べる
+  const joined = queries.map((query) => query.trim().replace(/\s+/g, ' ')).join('\n');
+  const debounced = useDebouncedValue(joined, DEBOUNCE_MS);
 
   const { data, isError, isPlaceholderData } = useQuery({
-    queryKey: [userId, 'places', query, near] as const,
+    queryKey: [userId, 'places', debounced, near] as const,
     // signal を渡しておくと、入力が変わって要らなくなった検索は react-query が中断する
     queryFn:
-      userId === null || !query
+      userId === null || !debounced
         ? skipToken
-        : ({ signal }) => searchPlaces({ query, near, limit: MAX_PLACES }, signal),
+        : ({ signal }) => searchInOrder(debounced.split('\n'), near, signal),
     placeholderData: keepPreviousData,
     staleTime: STALE_MS,
     retry: (failureCount, error) =>
@@ -64,4 +70,16 @@ export function usePlaceSearch(input: string, currentCoords: Coordinates | null)
     })),
     isPrevious: isPlaceholderData,
   };
+}
+
+async function searchInOrder(
+  queries: readonly string[],
+  near: Coordinates | null,
+  signal: AbortSignal,
+): Promise<Place[]> {
+  for (const query of queries) {
+    const places = await searchPlaces({ query, near, limit: MAX_PLACES }, signal);
+    if (places.length > 0) return places;
+  }
+  return [];
 }
