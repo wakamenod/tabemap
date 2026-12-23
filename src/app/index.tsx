@@ -67,6 +67,11 @@ export default function MapScreen() {
     setSelectedId(created.id);
   }
 
+  // 選択中のお店が一覧からなくなったら（ここや別の端末で削除された）、選択も外す
+  if (selectedId !== null && restaurants && !restaurants.some(({ id }) => id === selectedId)) {
+    setSelectedId(null);
+  }
+
   const coords = location.status === 'granted' ? location.coords : null;
   // 該当しない状態なら undefined になる。
   const notice = NOTICE[location.status];

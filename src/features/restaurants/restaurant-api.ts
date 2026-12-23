@@ -119,6 +119,25 @@ export async function updateRestaurant({ id, changes }: RestaurantUpdate): Promi
   return toRestaurant(data);
 }
 
+/**
+ * お店を削除する。既になかったとき（対象が 0 行）も、消えたものとして成功にする。
+ *
+ * 0 行になるのは「行がない」か「RLS で見えない」とき。RLS の条件は参照と削除で同じなので、
+ * 見えているのに消せない行はない。その前提が崩れても、削除の後に一覧を取り直す
+ * （use-delete-restaurant.ts）ので、残っている行は一覧に戻ってくる。
+ */
+export async function deleteRestaurant(id: string): Promise<void> {
+  const { data, error, status } = await supabase
+    .from('restaurants')
+    .delete()
+    .eq('id', id)
+    // 付けないと、消した行が返らず、0 行だったことに気づけない
+    .select('id');
+
+  if (error) throw new RestaurantApiError(status, error);
+  if (data.length === 0) console.warn('削除しようとしたお店は、既にありませんでした', id);
+}
+
 function toRestaurant(row: RestaurantRow): Restaurant {
   return {
     id: row.id,
