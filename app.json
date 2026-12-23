@@ -47,6 +47,26 @@
         {
           "faceIDPermission": false
         }
+      ],
+      [
+        "./plugins/with-share-extension-name",
+        {
+          "name": "食べマップ"
+        }
+      ],
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "extensionBundleIdentifier": "com.wakamenod.tabemap.ShareExtension",
+            "appGroupId": "group.com.wakamenod.tabemap",
+            "activationRule": {
+              "supportsText": true,
+              "supportsWebUrlWithMaxCount": 1
+            }
+          }
+        }
       ]
     ],
     "experiments": {

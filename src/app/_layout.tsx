@@ -8,6 +8,7 @@ import { DataSourcesButton } from '@/components/data-sources-button';
 import { SignOutButton } from '@/components/sign-out-button';
 import { AuthProvider, useAuth } from '@/features/auth/auth-context';
 import { UserQueryProvider } from '@/features/auth/user-query-provider';
+import { ShareDebugOpener } from '@/features/share-debug/share-debug-opener';
 
 // 詳細などがリンクから直接開かれたときも、下に地図を置いて「戻る」で移れるようにする
 export const unstable_settings = {
@@ -59,35 +60,44 @@ function RootNavigator() {
   }
 
   return (
-    <Stack>
-      {/* guard が false の画面には移動できない。表示中に false になると、使える画面に自動で切り替わる。
+    <>
+      <Stack>
+        {/* guard が false の画面には移動できない。表示中に false になると、使える画面に自動で切り替わる。
           守れるのは画面の表示だけで、データはサーバー側の RLS で守る。 */}
-      <Stack.Protected guard={status === 'signedIn'}>
+        <Stack.Protected guard={status === 'signedIn'}>
+          <Stack.Screen
+            name="index"
+            options={{
+              title: '食べマップ',
+              headerLeft: () => (
+                <DataSourcesButton onPress={() => router.navigate('/data-sources')} />
+              ),
+              headerRight: () => <SignOutButton />,
+            }}
+          />
+          <Stack.Screen
+            name="restaurant/new"
+            options={{ title: 'お店を登録', presentation: 'modal' }}
+          />
+          <Stack.Screen name="restaurant/[id]" options={{ title: 'お店の詳細' }} />
+          <Stack.Screen
+            name="restaurant/[id]/edit"
+            options={{ title: 'お店を編集', presentation: 'modal' }}
+          />
+          <Stack.Screen name="data-sources" options={{ title: 'データの出典' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={status === 'signedOut'}>
+          <Stack.Screen name="sign-in" options={{ title: 'ログイン', headerShown: false }} />
+        </Stack.Protected>
+        {/* 共有で届いた中身を確かめるための仮の画面。登録画面とつないだら、下の Opener と一緒に外す。
+          ログイン前でも見られるように guard の外に置く。最初の画面にならないよう最後に書く。 */}
         <Stack.Screen
-          name="index"
-          options={{
-            title: '食べマップ',
-            headerLeft: () => (
-              <DataSourcesButton onPress={() => router.navigate('/data-sources')} />
-            ),
-            headerRight: () => <SignOutButton />,
-          }}
+          name="share-debug"
+          options={{ title: '共有の確認（開発用）', presentation: 'fullScreenModal' }}
         />
-        <Stack.Screen
-          name="restaurant/new"
-          options={{ title: 'お店を登録', presentation: 'modal' }}
-        />
-        <Stack.Screen name="restaurant/[id]" options={{ title: 'お店の詳細' }} />
-        <Stack.Screen
-          name="restaurant/[id]/edit"
-          options={{ title: 'お店を編集', presentation: 'modal' }}
-        />
-        <Stack.Screen name="data-sources" options={{ title: 'データの出典' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={status === 'signedOut'}>
-        <Stack.Screen name="sign-in" options={{ title: 'ログイン', headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
+      </Stack>
+      <ShareDebugOpener />
+    </>
   );
 }
 
