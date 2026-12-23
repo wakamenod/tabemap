@@ -54,3 +54,27 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## お店の候補データの出典
+
+お店を登録するときに出る候補には、[Overture Maps Foundation](https://overturemaps.org/) の places データ（`2026-12-16.0`）を加工したものを使っています。出典の文は [Overture の案内](https://docs.overturemaps.org/attribution/#places)のとおりです。
+
+- Data from Meta. Available under CDLA Permissive 2.0.
+- Data from Foursquare. Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under Apache 2.0. Foursquare data was transformed to the Overture schema. Changed: 2026-03-18. ([NOTICE](https://opensource.foursquare.com/places-notice-txt/))
+- Data from AllThePlaces. Available under CC0 1.0.
+- Data from Microsoft. Available under CDLA Permissive 2.0.
+- Data from Uberall. Available under CDLA Permissive 2.0.
+- Data from PinMeTo. Available under CDLA Permissive 2.0.
+
+元のデータから、次の点を変えています（Foursquare のデータを含む）。
+
+- 日本の飲食店だけを取り出し、店名、住所、位置、信頼度のほかの項目を除いた。
+- 閉店と明記されたお店と、店名が記号だけのお店を除いた。
+- 近くにある同じ店名のお店を、1 件にまとめた。
+- 住所の重なりを除き、抜けていた都道府県を補い、ローマ字の町名を漢字に直した。日本郵便の[郵便番号データ](https://www.post.japanpost.jp/service/search/zipcode/download/readme.html)を使っている。
+
+ライセンスの本文と Foursquare の NOTICE の全文は [`src/features/data-sources/licenses/`](src/features/data-sources/licenses/) にあり、アプリの「データの出典」画面でも読めます。データを取り込む手順は [`scripts/places/README.md`](scripts/places/README.md) にあります。
+
+## ライセンス
+
+[LICENSE](LICENSE) の対象は、このリポジトリのコードだけです。お店の候補データと、`src/features/data-sources/licenses/` にあるライセンスと NOTICE の文面は対象に含みません。データには、上の出典ごとのライセンスが適用されます。

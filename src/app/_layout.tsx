@@ -1,9 +1,10 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { DataSourcesButton } from '@/components/data-sources-button';
 import { SignOutButton } from '@/components/sign-out-button';
 import { AuthProvider, useAuth } from '@/features/auth/auth-context';
 import { UserQueryProvider } from '@/features/auth/user-query-provider';
@@ -34,6 +35,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { status } = useAuth();
+  const router = useRouter();
   const isRestoring = status === 'restoring';
 
   useEffect(() => {
@@ -63,7 +65,13 @@ function RootNavigator() {
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen
           name="index"
-          options={{ title: '食べマップ', headerRight: () => <SignOutButton /> }}
+          options={{
+            title: '食べマップ',
+            headerLeft: () => (
+              <DataSourcesButton onPress={() => router.navigate('/data-sources')} />
+            ),
+            headerRight: () => <SignOutButton />,
+          }}
         />
         <Stack.Screen
           name="restaurant/new"
@@ -74,6 +82,7 @@ function RootNavigator() {
           name="restaurant/[id]/edit"
           options={{ title: 'お店を編集', presentation: 'modal' }}
         />
+        <Stack.Screen name="data-sources" options={{ title: 'データの出典' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="sign-in" options={{ title: 'ログイン', headerShown: false }} />

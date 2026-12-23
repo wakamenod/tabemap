@@ -48,7 +48,8 @@ npm run places:load
 npm run places:sources
 ```
 
-取り込んだ版の出典、ライセンス、件数を JSON で出す。アプリの「データの出典」と食い違っていないか見る。
+取り込んだ版の出典、ライセンス、件数を JSON で出す。アプリの「データの出典」画面
+（`src/features/data-sources/data-sources.ts`）と、リポジトリの README の版と出典がこれと違っていたら直す。
 
 ## 確かめ方
 
