@@ -10,7 +10,27 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.wakamenod.tabemap",
-      "supportsTablet": false
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": ["E174.1", "85F4.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": ["C617.1", "0A2A.1", "3B52.1"]
+          }
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -39,7 +59,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "現在地周辺の登録済みのお店を地図に表示するために位置情報を使用します。"
+          "locationWhenInUsePermission": "現在地を地図に表示し、近くのお店を候補の上に出すために使います。候補を探すときは、約1kmに丸めた位置をサーバーに送ります。",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": "モーションのデータは使いません。この許可を求めることもありません。"
         }
       ],
       [
@@ -54,6 +77,7 @@
           "name": "食べマップ"
         }
       ],
+      "./plugins/with-share-extension-settings",
       [
         "expo-sharing",
         {

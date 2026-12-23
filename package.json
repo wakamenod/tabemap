@@ -15,7 +15,6 @@
     "expo-device": "~57.0.2",
     "expo-font": "~57.0.4",
     "expo-glass-effect": "~57.0.5",
-    "expo-image": "~57.0.5",
     "expo-linking": "~57.0.14",
     "expo-location": "~57.0.24",
     "expo-router": "~57.0.32",
