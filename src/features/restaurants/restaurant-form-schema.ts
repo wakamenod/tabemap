@@ -13,6 +13,8 @@ export const restaurantFormSchema = z.object({
   name: z.string().trim().min(1, { error: '店名を入力してください。' }),
   address: z.string().trim(),
   coords: z.object({ latitude: z.number(), longitude: z.number() }).nullable(),
+  /** 選んだ候補の Overture の id。入力欄はなく、手入力なら null */
+  overtureId: z.string().nullable(),
   /** 1〜5。null は未訪問 */
   rating: z.number().int().min(1).max(5).nullable(),
   comment: z.string().trim(),
@@ -25,6 +27,7 @@ export const EMPTY_RESTAURANT_FORM: RestaurantFormValues = {
   name: '',
   address: '',
   coords: null,
+  overtureId: null,
   rating: null,
   comment: '',
 };
@@ -35,6 +38,7 @@ export function toRestaurantFormValues(restaurant: Restaurant): RestaurantFormVa
     name: restaurant.name,
     address: restaurant.address ?? '',
     coords: restaurant.coords,
+    overtureId: restaurant.overtureId,
     rating: restaurant.rating,
     comment: restaurant.comment ?? '',
   };
@@ -45,6 +49,8 @@ export function toRestaurantFormValues(restaurant: Restaurant): RestaurantFormVa
  *
  * 全部の項目を送ると、編集している間に別の所（別の端末など）で変わった項目まで、
  * 画面を開いたときの古い値に戻してしまう。
+ *
+ * 編集画面では候補を選べず、overtureId は変わらないので、ここでは見ない。
  */
 export function pickChangedValues(
   initial: RestaurantFormValues,

@@ -12,6 +12,8 @@ export type Restaurant = {
   coords: Coordinates | null;
   /** Google Places の place_id。手入力で登録した場合は null */
   googlePlaceId: string | null;
+  /** 登録のときに選んだ候補の Overture の id。手入力で登録した場合は null */
+  overtureId: string | null;
   /** 1〜5。まだ行っていない（気になるだけの）お店は null */
   rating: number | null;
   comment: string | null;

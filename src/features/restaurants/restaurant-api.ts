@@ -73,6 +73,7 @@ export async function createRestaurant({ id, values }: NewRestaurant): Promise<R
       address: values.address || null,
       lat: values.coords?.latitude ?? null,
       lng: values.coords?.longitude ?? null,
+      overture_id: values.overtureId,
       rating: values.rating,
       comment: values.comment || null,
     })
@@ -99,7 +100,7 @@ export async function updateRestaurant({ id, changes }: RestaurantUpdate): Promi
   const { name, address, coords, rating, comment } = changes;
   const { data, error, status } = await supabase
     .from('restaurants')
-    // undefined の列は送られず、今の値のまま残る。フォームにない列（google_place_id など）も同じ。
+    // undefined の列は送られず、今の値のまま残る。編集で変えない列（overture_id など）も同じ。
     .update({
       name,
       address: address === undefined ? undefined : address || null,
@@ -146,6 +147,7 @@ function toRestaurant(row: RestaurantRow): Restaurant {
     address: row.address || null,
     coords: toCoords(row.lat, row.lng),
     googlePlaceId: row.google_place_id,
+    overtureId: row.overture_id,
     rating: row.rating,
     comment: row.comment || null,
     visitedAt: row.visited_at,
