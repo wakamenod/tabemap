@@ -53,7 +53,11 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "places:build": "uv run --project scripts/places scripts/places/places.py build",
+    "places:load": "uv run --project scripts/places scripts/places/places.py load",
+    "places:sources": "uv run -q --project scripts/places scripts/places/places.py sources",
+    "places:test": "uv run --project scripts/places pytest scripts/places"
   },
   "private": true,
   "allowScripts": {

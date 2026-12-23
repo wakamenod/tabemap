@@ -44,3 +44,9 @@ example
 
 # Supabase CLI が作る、接続先などのローカル情報
 supabase/.temp/
+
+# 店の候補データの取り込み（scripts/places）が作るもの
+/.places-data/
+scripts/places/.venv/
+__pycache__/
+.pytest_cache/
