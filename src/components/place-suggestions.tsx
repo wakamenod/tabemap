@@ -79,9 +79,13 @@ export function PlaceSuggestions({
               {candidate.address || '住所の情報がありません'}
             </Text>
           </View>
-          {candidate.distanceKm !== null && (
-            <Text style={styles.distance}>{formatDistance(candidate.distanceKm)}</Text>
-          )}
+          {/* 枠が入力欄に似ているので、押せることを文字で示す。読み上げは行のラベルとヒントで伝わる */}
+          <View style={styles.side}>
+            <Text style={styles.action}>入力</Text>
+            {candidate.distanceKm !== null && (
+              <Text style={styles.distance}>{formatDistance(candidate.distanceKm)}</Text>
+            )}
+          </View>
         </Pressable>
       ))}
     </View>
@@ -90,7 +94,7 @@ export function PlaceSuggestions({
   return (
     <View style={styles.fromShare}>
       {/* 語を減らして探すことがあり、別のお店が混ざりうる */}
-      <Text style={styles.message}>共有された店名に近いお店</Text>
+      <Text style={styles.message}>近いお店が見つかりました。押すと店名・住所・位置が入ります</Text>
       {list}
     </View>
   );
@@ -137,6 +141,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: '#4b5563',
+  },
+  side: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  action: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#2563eb',
   },
   distance: {
     fontSize: 13,

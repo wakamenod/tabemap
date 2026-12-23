@@ -229,7 +229,8 @@ function NewRestaurant({ shareId, savedLinkId }: NewRestaurantProps) {
         errorMessage={error && failureMessage(error)}
         suggestsPlaces
         nameHint={source?.nameHint}
-        autoFocusName={source !== null}
+        // 共有された店名で候補を探すときは、キーボードで候補を隠さない
+        autoFocusName={source !== null && source.nameHint === null}
         header={
           source && (
             <LinkToRegister url={url}>
