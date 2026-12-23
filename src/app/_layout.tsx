@@ -8,6 +8,11 @@ import { SignOutButton } from '@/components/sign-out-button';
 import { AuthProvider, useAuth } from '@/features/auth/auth-context';
 import { UserQueryProvider } from '@/features/auth/user-query-provider';
 
+// 詳細などがリンクから直接開かれたときも、下に地図を置いて「戻る」で移れるようにする
+export const unstable_settings = {
+  anchor: 'index',
+};
+
 /** 復元がこれより長引いたら、スプラッシュから読み込み中の表示に切り替える（ミリ秒） */
 const MAX_SPLASH_MS = 3000;
 
@@ -64,6 +69,7 @@ function RootNavigator() {
           name="restaurant/new"
           options={{ title: 'お店を登録', presentation: 'modal' }}
         />
+        <Stack.Screen name="restaurant/[id]" options={{ title: 'お店の詳細' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="sign-in" options={{ title: 'ログイン', headerShown: false }} />

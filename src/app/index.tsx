@@ -167,6 +167,10 @@ export default function MapScreen() {
             restaurants={restaurants}
             selectedId={selectedId}
             onSelect={handleSelectRestaurant}
+            // push ではなく navigate。素早く 2 回押しても、詳細は 1 つしか開かない
+            onOpenDetail={({ id }) =>
+              router.navigate({ pathname: '/restaurant/[id]', params: { id } })
+            }
           />
         )}
       </View>

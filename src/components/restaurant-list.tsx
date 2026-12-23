@@ -9,9 +9,10 @@ type Props = {
   restaurants: Restaurant[];
   selectedId: string | null;
   onSelect: (restaurant: Restaurant) => void;
+  onOpenDetail: (restaurant: Restaurant) => void;
 };
 
-export function RestaurantList({ restaurants, selectedId, onSelect }: Props) {
+export function RestaurantList({ restaurants, selectedId, onSelect, onOpenDetail }: Props) {
   // ホームインジケータに最後の行が隠れないよう、下端の余白を足す
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Restaurant>>(null);
@@ -45,6 +46,7 @@ export function RestaurantList({ restaurants, selectedId, onSelect }: Props) {
           restaurant={item}
           isSelected={item.id === selectedId}
           onPress={onSelect}
+          onOpenDetail={onOpenDetail}
         />
       )}
       // 行の高さがまちまち（コメントの有無・行数）なので、FlatList は
