@@ -66,6 +66,10 @@ Join our community of developers creating universal apps.
 
 共有の拡張のバージョンは、`ios/` を作り直したときだけ本体とそろいます。`expo prebuild --no-clean` で作ったものは配らないでください。
 
+## アイコンと起動画面
+
+元の絵は [`assets/source/icon.svg`](assets/source/icon.svg) です。変えたときは `python3 scripts/build-icons.py` で、ほかの画像を作り直します（`rsvg-convert` が必要です）。
+
 ## お店の候補データの出典
 
 お店を登録するときに出る候補には、[Overture Maps Foundation](https://overturemaps.org/) の places データ（`2026-12-16.0`）を加工したものを使っています。出典の文は [Overture の案内](https://docs.overturemaps.org/attribution/#places)のとおりです。
